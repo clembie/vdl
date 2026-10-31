@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# vdl — download video/audio/transcripts from YouTube, Vimeo, and ~1800 other sites.
+# Thin wrapper over yt-dlp with sane defaults. Requires: yt-dlp, ffmpeg.
+set -euo pipefail
+
+OUT="${VDL_OUT:-$HOME/Downloads}"
+MODE="video"
+EXTRA=()
+VPASS=""
+QMAX=""
+EDIT=0
+FMTOVERRIDE=""
+
+usage() {
+  cat <<'__HELP__'
+vdl — download video, audio, or transcripts
+
+Usage:
+  vdl [options] URL [URL...]
+
+Modes (pick one, default: video):
+  -a, --audio        audio only, converted to mp3
+  -t, --transcript   subtitles only, saved as .srt and plain .txt
+  -i, --info         print title/duration/available formats, download nothing
+
+Options:
+  -o, --out DIR      output directory (default: $HOME/Downloads, or $VDL_OUT)
+  -f, --format SPEC  raw yt-dlp format selector (e.g. "bv*[height<=720]+ba")
+  -q, --quality N    cap video height, e.g. -q 1080
+  -e, --editable     prefer h264/aac so the file opens in Resolve/Premiere/
+                     QuickTime. Without this, "best quality" can mean AV1+Opus,
+                     which most NLEs refuse to import.
+  -c, --cookies BROWSER  use cookies from a browser (chrome|safari|firefox|brave)
+                         needed for private, members-only, or age-gated videos
+  -p, --playlist     download the whole playlist, not just the one video
+  -w, --password PW  password for a password-protected video (Vimeo)
+  -h, --help         this text
+
+Examples:
+  vdl "https://www.youtube.com/watch?v=tr3XijNMx7Y"
+  vdl -q 1080 "https://vimeo.com/123456789"
+  vdl -a "https://youtu.be/xyz"                  # mp3
+  vdl -t "https://youtu.be/xyz"                  # transcript
+  vdl -c chrome "https://vimeo.com/private-one"  # uses your Chrome login
+  vdl -w PASSWORD "https://vimeo.com/123456789"  # password-protected
+  vdl -e -q 1080 URL                             # 1080p, edit-ready codecs
+
+Notes:
+  YouTube sometimes 403s a given "player client". vdl retries automatically
+  across several clients before giving up. If everything fails, the video is
+  probably login-gated -- retry with -c chrome (or your browser).
+__HELP__
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -a|--audio)      MODE="audio"; shift ;;
+    -t|--transcript) MODE="transcript"; shift ;;
+    -i|--info)       MODE="info"; shift ;;
+    -o|--out)        OUT="$2"; shift 2 ;;
+    -f|--format)     FMTOVERRIDE="$2"; shift 2 ;;
+    -q|--quality)    QMAX="$2"; shift 2 ;;
+    -e|--editable)   EDIT=1; shift ;;
+    -c|--cookies)    EXTRA+=(--cookies-from-browser "$2"); shift 2 ;;
+    -p|--playlist)   EXTRA+=(--yes-playlist); shift ;;
+    -w|--password)   VPASS="$2"; EXTRA+=(--video-password "$2"); shift 2 ;;
+    -h|--help)       usage; exit 0 ;;
+    --)              shift; break ;;
+    -*)              echo "vdl: unknown option $1" >&2; usage >&2; exit 2 ;;
+    *)               break ;;
+  esac
+done
+
+[[ $# -gt 0 ]] || { usage >&2; exit 2; }
+command -v yt-dlp >/dev/null || { echo "vdl: yt-dlp not found (brew install yt-dlp)" >&2; exit 1; }
+
+# A password-protected Vimeo link only resolves through the player endpoint --
+# the plain vimeo.com/ID form dies at an OAuth check before the password is
+# ever used. Rewrite it so the password actually works.
+if [[ -n "$VPASS" ]]; then
+  REWRITTEN=()
+  for a in "$@"; do
+    if [[ "$a" =~ ^https?://(www\.)?vimeo\.com/([0-9]+) ]]; then
+      REWRITTEN+=("https://player.vimeo.com/video/${BASH_REMATCH[2]}")
+    else
+      REWRITTEN+=("$a")
+    fi
+  done
+  set -- "${REWRITTEN[@]}"
+fi
+
+# Compose the format selector from -f / -q / -e rather than letting the last
+# flag win. Height filter and codec preference are independent choices.
+H=""
+[[ -n "$QMAX" ]] && H="[height<=$QMAX]"
+if [[ -n "$FMTOVERRIDE" ]]; then
+  FMT="$FMTOVERRIDE"
+elif [[ $EDIT -eq 1 ]]; then
+  # Prefer h264 video + aac audio. The trailing unrestricted branches keep the
+  # download from failing outright when a source has no h264 at all -- you get
+  # the file plus the codec note below rather than an error.
+  FMT="bv*[vcodec^=avc1]$H+ba[acodec^=mp4a]/bv*[vcodec^=avc1]$H+ba/b[vcodec^=avc1]$H/bv*$H+ba/b$H"
+else
+  FMT="bv*$H+ba/b$H"
+fi
+
+mkdir -p "$OUT"
+TEMPLATE="$OUT/%(title).200B [%(id)s].%(ext)s"
+COMMON=(--no-playlist --restrict-filenames --newline --progress -o "$TEMPLATE")
+
+# Mode-specific yt-dlp arguments.
+case "$MODE" in
+  info)
+    for url in "$@"; do
+      echo "=== $url"
+      yt-dlp --no-playlist ${EXTRA[@]+"${EXTRA[@]}"} \
+        --print "title: %(title)s" \
+        --print "uploader: %(uploader)s" \
+        --print "duration: %(duration_string)s" "$url" || true
+      yt-dlp --no-playlist ${EXTRA[@]+"${EXTRA[@]}"} -F "$url"
+    done
+    exit 0
+    ;;
+  audio)
+    ARGS=(-x --audio-format mp3 --audio-quality 0 --embed-metadata)
+    ;;
+  transcript)
+    ARGS=(--skip-download --write-subs --write-auto-subs
+          --sub-langs "en,en-orig" --convert-subs srt)
+    ;;
+  video)
+    ARGS=(-f "$FMT" --merge-output-format mp4
+          --embed-metadata --embed-subs --sub-langs "en,en-orig")
+    ;;
+esac
+
+# YouTube gates media URLs per "player client"; which one works varies by video
+# and changes over time. Try the good ones in order rather than failing at the
+# first 403. Non-YouTube sites ignore this arg, so only loop for YouTube.
+case "$*" in
+  *youtube.com*|*youtu.be*) CLIENTS=("default,mweb" "mweb" "tv_simply" "web_embedded" "android") ;;
+  *)                        CLIENTS=("") ;;
+esac
+
+ok=0
+for client in "${CLIENTS[@]}"; do
+  CARG=()
+  [[ -n "$client" ]] && CARG=(--extractor-args "youtube:player_client=$client")
+  if yt-dlp "${COMMON[@]}" "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} \
+       ${CARG[@]+"${CARG[@]}"} "$@"; then
+    ok=1
+    break
+  fi
+  [[ -n "$client" ]] && echo "vdl: player client '$client' failed, trying next..." >&2
+done
+
+if [[ $ok -eq 0 ]]; then
+  echo "vdl: download failed." >&2
+  echo "     If the video is private, age-gated, members-only, or on Vimeo" >&2
+  echo "     (Vimeo now requires a login), retry with:  vdl -c chrome <url>" >&2
+  exit 1
+fi
+
+# Turn any freshly written subtitle file into a readable plain-text transcript.
+if [[ "$MODE" == "transcript" ]]; then
+  while IFS= read -r -d '' sub; do
+    txt="${sub%.*}.txt"
+    sed -E '/^WEBVTT/d; /^(Kind|Language|NOTE):/d; /^[0-9]+$/d; /-->/d; s/<[^>]*>//g; /^[[:space:]]*$/d' "$sub" \
+      | awk '!seen[$0]++' > "$txt"
+    echo "[transcript] $txt"
+  done < <(find "$OUT" -maxdepth 1 \( -name '*.srt' -o -name '*.vtt' \) -newermt '-10 minutes' -print0)
+fi

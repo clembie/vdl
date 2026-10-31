@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Fake yt-dlp for tests. Records each invocation's argv (one arg per line,
+# calls separated by "----") to $STUB_LOG, and fails the first $STUB_FAIL
+# invocations (default 0) to simulate YouTube 403s.
+set -u
+n_file="$STUB_LOG.count"
+n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 ))
+echo "$n" > "$n_file"
+{ printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG"
+[[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
+(( n <= ${STUB_FAIL:-0} )) && { echo "ERROR: HTTP Error 403: Forbidden" >&2; exit 1; }
+exit 0

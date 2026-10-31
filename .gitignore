@@ -1,0 +1,9 @@
+*.mp4
+*.mkv
+*.webm
+*.mp3
+*.m4a
+*.srt
+*.vtt
+*.part
+.DS_Store

@@ -1,0 +1,45 @@
+# Backlog
+
+The skill split its work between the script and Claude: `vdl` downloads, and
+SKILL.md told Claude to check size first, verify the file with ffprobe, and
+warn about AV1. As a standalone tool, those steps need to move into the script.
+
+## Bring the skill's workflow into the script
+
+- [ ] **Post-download report.** After a video download, run ffprobe on the
+      file(s) yt-dlp actually wrote (use `--print after_move:filepath`) and
+      print path, size, duration, resolution and codecs. Exit non-zero on a
+      0-byte file or a file with no video stream.
+- [ ] **Codec warning.** If the result is AV1/VP9 or Opus and `-e` wasn't
+      used, print: "won't import into Resolve/Premiere/QuickTime — re-run
+      with -e".
+- [ ] **Size guard.** Before downloading, estimate size from
+      `filesize`/`filesize_approx`; above a threshold (e.g. 2 GB, set via
+      `VDL_CONFIRM_ABOVE`) ask to confirm when stdin is a TTY.
+- [ ] **`vdl --update`** — upgrade yt-dlp via whichever installer was used
+      (uv/pipx/brew). yt-dlp breaks whenever sites change, and this is always
+      the first fix.
+- [ ] **`vdl --doctor`** — print versions and the impersonation check that
+      `install.sh` does, for troubleshooting later.
+
+## Bugs found reading the original script
+
+- [ ] **Transcript cleanup touches unrelated files.** It converts *every*
+      `.srt`/`.vtt` in the output dir modified in the last 10 minutes,
+      including ones that weren't from this run. Use the paths yt-dlp reports
+      instead of `find -newermt`.
+- [ ] **Retries on any failure, not only 403s.** A bad URL or a full disk is
+      retried five times. Only move to the next player client when the error
+      is an HTTP 403 (or a known client-specific failure).
+- [ ] **Batch retries are all-or-nothing.** With several URLs, one failure
+      re-runs the whole batch under the next client, and YouTube detection
+      checks `$*` across all URLs. Loop per URL instead.
+- [ ] **Password visible in `ps`.** `-w PASSWORD` lands in argv. Also accept
+      `VDL_PASSWORD` from the environment.
+
+## Nice to have
+
+- [ ] `.m4r` ringtone export (`-r`): mp3/m4a under 40 s, ffmpeg to AAC in .m4r.
+- [ ] Shell completions (zsh/bash).
+- [ ] A small project skill in `.claude/skills/` that points Claude Code at
+      `bin/vdl`, so Claude can keep using it in this repo.
