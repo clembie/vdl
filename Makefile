@@ -1,4 +1,4 @@
-.PHONY: install test lint try
+.PHONY: install test test-sh test-swift lint try
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -6,8 +6,14 @@ SANDBOX := sandbox
 install:
 	./install.sh
 
-test:
+# Both suites. The Swift one includes parity tests that run bin/vdl too.
+test: test-sh test-swift
+
+test-sh:
 	./tests/run.sh
+
+test-swift:
+	swift test
 
 lint:
 	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp

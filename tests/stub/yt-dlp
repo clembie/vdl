@@ -6,7 +6,13 @@
 #
 # With STUB_SUBS=1, a successful call writes a small subtitle file
 # "<-o template>.en.srt", the way --write-subs --convert-subs srt would.
+#
+# For the Swift app (bin/vdl passes neither flag): --progress-template makes a
+# successful call print two "[vdl-progress]" lines, and --print makes it create
+# an empty media file at the -o template and print "[vdl-file] <path>".
+# STUB_SLEEP=N sleeps N seconds before anything else, to test cancelling.
 set -u
+[[ -n "${STUB_SLEEP:-}" ]] && exec sleep "$STUB_SLEEP"
 n_file="$STUB_LOG.count"
 n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$n_file"
@@ -14,12 +20,29 @@ echo "$n" > "$n_file"
 [[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
 (( n <= ${STUB_FAIL:-0} )) && { echo "${STUB_ERR:-ERROR: HTTP Error 403: Forbidden}" >&2; exit 1; }
 
-if [[ "${STUB_SUBS:-0}" == 1 ]]; then
-  tmpl=""; prev=""
-  for a in "$@"; do [[ "$prev" == "-o" ]] && tmpl="$a"; prev="$a"; done
-  f="${tmpl//"%(title).200B"/Title}"
+tmpl=""; prev=""; progress=0; print=0; ext=mp4
+for a in "$@"; do
+  [[ "$prev" == "-o" ]] && tmpl="$a"
+  [[ "$a" == "--progress-template" ]] && progress=1
+  [[ "$a" == "--print" ]] && print=1
+  [[ "$a" == "-x" ]] && ext=mp3
+  prev="$a"
+done
+out() {  # the -o template with this call's values filled in
+  local f="${tmpl//"%(title).200B"/Title}"
   f="${f//"%(id)s"/id$n}"
-  f="${f//"%(ext)s"/en.srt}"
-  printf '1\n00:00:00,000 --> 00:00:01,000\nhello world\n\n2\n00:00:01,000 --> 00:00:02,000\nhello world\n' > "$f"
+  printf '%s' "${f//"%(ext)s"/$1}"
+}
+
+if [[ "${STUB_SUBS:-0}" == 1 ]]; then
+  printf '1\n00:00:00,000 --> 00:00:01,000\nhello world\n\n2\n00:00:01,000 --> 00:00:02,000\nhello world\n' > "$(out en.srt)"
+fi
+if [[ $progress == 1 ]]; then
+  echo "[vdl-progress] downloading|500|1000|NA|250.5|2|137"
+  echo "[vdl-progress] finished|1000|1000|NA|NA|NA|137"
+fi
+if [[ $print == 1 ]]; then
+  : > "$(out "$ext")"
+  printf '[vdl-file] %s' "$(out "$ext")"   # no trailing newline: the last line must still arrive
 fi
 exit 0

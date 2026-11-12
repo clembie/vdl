@@ -85,6 +85,11 @@ make test   # offline; a stub yt-dlp records the arguments vdl builds
 make lint   # shellcheck
 ```
 
+`make test` also runs `swift test` for `Sources/VDLCore`, a Swift port of the
+script's logic that a Mac app is being built on. Its parity tests run `bin/vdl`
+and the Swift code against the same stub and check they build identical yt-dlp
+commands.
+
 See `TODO.md` for the backlog.
 
 ## Trying it from the repo

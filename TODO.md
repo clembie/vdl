@@ -22,6 +22,26 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [ ] **`vdl --doctor`** — print versions and the impersonation check that
       `install.sh` does, for troubleshooting later.
 
+## Mac app (Swift, same layout as ../hap-cutter)
+
+- [x] `VDLCore`: Swift port of the download logic, with parity tests against
+      `bin/vdl` through the stub.
+- [ ] App target: paste/drop links, queue rows with progress, per-row mode and
+      quality, editable / logins / output folder panel, "needs login" →
+      "Retry with <browser>". Reuse hap-cutter's ExportQueue pattern.
+- [ ] Metadata on add via `yt-dlp -J`: title, thumbnail, duration, available
+      heights, subtitles, size estimate; playlist prompt.
+- [ ] Inline Vimeo password prompt; pass it via a private config file, not argv.
+- [ ] Manage yt-dlp: download the standalone build into Application Support,
+      verify checksums, offer updates; "use my own yt-dlp" setting. Check
+      whether that build includes curl_cffi (Vimeo).
+- [ ] Bundle ffmpeg: hap-cutter's build-ffmpeg.sh plus LAME for mp3.
+- [ ] build-app.sh / signing / .dmg from hap-cutter.
+- [ ] Combine per-stream progress (video then audio) into one bar; needs the
+      format sizes from `-J`.
+- [ ] Cancelling terminates yt-dlp but not an ffmpeg child it started
+      (merging); kill the process group.
+
 ## Bugs found reading the original script
 
 - [x] **Transcript cleanup touches unrelated files.** It converts *every*

@@ -13,11 +13,17 @@ Claude.
   `curl_cffi>=0.15,<0.16` for Vimeo, symlinks `bin/vdl` into `~/.local/bin`.
 - `tests/run.sh` — offline tests. `tests/stub/yt-dlp` is a fake yt-dlp that logs
   the argv vdl builds and can fail N times (`STUB_FAIL=N`) to simulate 403s.
+- `Package.swift`, `Sources/VDLCore/` — the start of a macOS app (same layout as
+  `../hap-cutter`): a UI-free Swift port of `bin/vdl`'s logic. No app target yet.
+- `tests/VDLCoreTests/` — swift-testing suite. `ParityTests` runs `bin/vdl` and
+  `VDLCore` against the same stub and requires identical yt-dlp argv.
 - `TODO.md` — known gaps and bugs; the backlog.
 
 ## Commands
 
-- `make test` — run after every change to `bin/vdl`. Must stay offline.
+- `make test` — bash tests and `swift test`; run after every change to
+  `bin/vdl` or `Sources/`. Must stay offline. (`make test-sh` / `make test-swift`
+  for one side.)
 - `make lint` — shellcheck (`uvx --from shellcheck-py shellcheck ...` if not installed).
 - `make install` — real install on this machine.
 - `make try` — manual real-network run of `bin/vdl` on `sandbox/links.txt`
@@ -34,5 +40,10 @@ Claude.
 - The domain knowledge is in the comments of `bin/vdl` (why the YouTube player
   clients are tried in that order, why Vimeo passwords need the player URL, why
   subtitles are `en,en-orig` and never `en.*`). Preserve it when refactoring.
+- `bin/vdl` and `Sources/VDLCore` implement the same rules (format selector,
+  player clients, retryable and login errors, Vimeo rewrite, transcripts). Change
+  both together; the parity tests fail otherwise. Flags only the app passes
+  (progress template, `--print`, `--ffmpeg-location`) are listed in
+  `YtDlpArguments.appOnlyFlags`.
 - Real-network checks are manual. Good test URLs: a short public YouTube video
   for the default path and `-e`, and `vdl -i URL` before anything long.

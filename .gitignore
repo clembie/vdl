@@ -10,3 +10,5 @@
 
 # Local scratch area for manual downloads (make try)
 /sandbox/
+.build/
+.swiftpm/
