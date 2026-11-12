@@ -27,9 +27,31 @@ vdl -o DIR URL           # output directory (default ~/Downloads, or $VDL_OUT)
 vdl -w PASSWORD URL      # password-protected video (Vimeo)
 vdl -c chrome URL        # borrow your browser's login cookies
 vdl -p PLAYLIST_URL      # whole playlist
+vdl -b links.txt         # batch: one URL per line ("-" reads stdin)
 ```
 
 Flags compose: `vdl -e -q 1080 -o ~/Movies URL`.
+
+### Batch files
+
+```
+# Lines starting with # are skipped, as are blank lines.
+https://www.youtube.com/watch?v=tr3XijNMx7Y
+https://vimeo.com/123456789   # trailing comments need a space before the #
+# https://youtu.be/xyz        <- commented out
+https://vimeo.com/123456789#t=30s
+```
+
+A `#` with no whitespace before it is part of the URL, so fragments survive.
+`-b` is repeatable and mixes with URLs on the command line. Each URL is
+downloaded separately: one failure doesn't stop the batch, and vdl prints the
+failed URLs at the end and exits 1.
+
+As each URL finishes, vdl comments it out in the batch file
+(`# done 2026-10-31: URL`), so the file always shows what's left and re-running
+it retries only the failures. `--no-mark` leaves the file alone. Age-gated,
+private and members-only videos are flagged `needs login`; retry those with
+`-c BROWSER`, e.g. `vdl -c brave -b links.txt`.
 
 ## What it handles for you
 
@@ -64,3 +86,12 @@ make lint   # shellcheck
 ```
 
 See `TODO.md` for the backlog.
+
+## Trying it from the repo
+
+`make try` runs `bin/vdl` (no install needed) on `sandbox/links.txt`, which it
+creates on first run. Downloads go to `sandbox/downloads/` and each run's full
+output is saved in `sandbox/logs/`. `sandbox/` is gitignored. Pass flags with
+`ARGS`: `make try ARGS="-e -q 1080"`, `make try ARGS=-t`. Finished links get
+commented out, so after a partial run `make try ARGS="-c brave"` picks up the
+rest.

@@ -20,6 +20,8 @@ Claude.
 - `make test` — run after every change to `bin/vdl`. Must stay offline.
 - `make lint` — shellcheck (`uvx --from shellcheck-py shellcheck ...` if not installed).
 - `make install` — real install on this machine.
+- `make try` — manual real-network run of `bin/vdl` on `sandbox/links.txt`
+  (gitignored); output in `sandbox/downloads`, logs in `sandbox/logs`.
 
 ## Rules
 

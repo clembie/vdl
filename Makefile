@@ -1,4 +1,7 @@
-.PHONY: install test lint
+.PHONY: install test lint try
+
+SHELL := /bin/bash
+SANDBOX := sandbox
 
 install:
 	./install.sh
@@ -8,3 +11,24 @@ test:
 
 lint:
 	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp
+
+# Manual, real-network runs against sandbox/links.txt (gitignored). Downloads
+# land in sandbox/downloads; the full output is saved to sandbox/logs.
+# Pass extra vdl flags with ARGS, e.g.  make try ARGS="-e -q 1080"
+try: $(SANDBOX)/links.txt
+	@mkdir -p $(SANDBOX)/logs $(SANDBOX)/downloads
+	@set -o pipefail; \
+	log=$(SANDBOX)/logs/$$(date +%Y%m%d-%H%M%S).log; \
+	echo "logging to $$log"; \
+	{ echo "# vdl $(ARGS) -b $(SANDBOX)/links.txt  ($$(date))"; \
+	  echo "# yt-dlp $$(yt-dlp --version 2>/dev/null || echo 'not found')"; } > "$$log"; \
+	./bin/vdl -o $(SANDBOX)/downloads $(ARGS) -b $(SANDBOX)/links.txt 2>&1 | tee -a "$$log"
+
+$(SANDBOX)/links.txt:
+	@mkdir -p $(SANDBOX)
+	@printf '%s\n' \
+	  '# One URL per line. Lines starting with # are skipped;' \
+	  '# "URL  # note" is a trailing comment. Run with: make try' \
+	  '' \
+	  '# https://www.youtube.com/watch?v=jNQXAC9IVRw' > $@
+	@echo "created $@ -- add links, then run make try"

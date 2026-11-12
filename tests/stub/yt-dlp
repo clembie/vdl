@@ -1,12 +1,25 @@
 #!/usr/bin/env bash
 # Fake yt-dlp for tests. Records each invocation's argv (one arg per line,
 # calls separated by "----") to $STUB_LOG, and fails the first $STUB_FAIL
-# invocations (default 0) to simulate YouTube 403s.
+# invocations (default 0) to simulate YouTube 403s. $STUB_ERR overrides the
+# error message printed on failure.
+#
+# With STUB_SUBS=1, a successful call writes a small subtitle file
+# "<-o template>.en.srt", the way --write-subs --convert-subs srt would.
 set -u
 n_file="$STUB_LOG.count"
 n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$n_file"
 { printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG"
 [[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
-(( n <= ${STUB_FAIL:-0} )) && { echo "ERROR: HTTP Error 403: Forbidden" >&2; exit 1; }
+(( n <= ${STUB_FAIL:-0} )) && { echo "${STUB_ERR:-ERROR: HTTP Error 403: Forbidden}" >&2; exit 1; }
+
+if [[ "${STUB_SUBS:-0}" == 1 ]]; then
+  tmpl=""; prev=""
+  for a in "$@"; do [[ "$prev" == "-o" ]] && tmpl="$a"; prev="$a"; done
+  f="${tmpl//"%(title).200B"/Title}"
+  f="${f//"%(id)s"/id$n}"
+  f="${f//"%(ext)s"/en.srt}"
+  printf '1\n00:00:00,000 --> 00:00:01,000\nhello world\n\n2\n00:00:01,000 --> 00:00:02,000\nhello world\n' > "$f"
+fi
 exit 0

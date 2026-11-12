@@ -24,16 +24,20 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 
 ## Bugs found reading the original script
 
-- [ ] **Transcript cleanup touches unrelated files.** It converts *every*
+- [x] **Transcript cleanup touches unrelated files.** It converts *every*
       `.srt`/`.vtt` in the output dir modified in the last 10 minutes,
-      including ones that weren't from this run. Use the paths yt-dlp reports
-      instead of `find -newermt`.
-- [ ] **Retries on any failure, not only 403s.** A bad URL or a full disk is
+      including ones that weren't from this run. (Fixed: each URL's subtitles
+      are written to a staging dir inside the output dir, converted there, then
+      moved into place.)
+- [x] **Retries on any failure, not only 403s.** A bad URL or a full disk is
       retried five times. Only move to the next player client when the error
-      is an HTTP 403 (or a known client-specific failure).
-- [ ] **Batch retries are all-or-nothing.** With several URLs, one failure
+      is an HTTP 403 (or a known client-specific failure). (Fixed: see
+      `CLIENT_ERRORS`; add patterns there as new client-specific errors show
+      up.)
+- [x] **Batch retries are all-or-nothing.** With several URLs, one failure
       re-runs the whole batch under the next client, and YouTube detection
-      checks `$*` across all URLs. Loop per URL instead.
+      checks `$*` across all URLs. Loop per URL instead. (Fixed alongside
+      `-b/--batch FILE`.)
 - [ ] **Password visible in `ps`.** `-w PASSWORD` lands in argv. Also accept
       `VDL_PASSWORD` from the environment.
 

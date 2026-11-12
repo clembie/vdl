@@ -7,3 +7,6 @@
 *.vtt
 *.part
 .DS_Store
+
+# Local scratch area for manual downloads (make try)
+/sandbox/

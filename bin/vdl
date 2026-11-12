@@ -10,6 +10,14 @@ VPASS=""
 QMAX=""
 EDIT=0
 FMTOVERRIDE=""
+URLS=()
+BATCH=0
+MARK=1
+COOKIES=""
+# Where each URL came from, index-aligned with URLS: the batch file and line
+# number, or "" for URLs given on the command line or via stdin.
+SRC_FILE=()
+SRC_LINE=()
 
 usage() {
   cat <<'__HELP__'
@@ -17,6 +25,7 @@ vdl — download video, audio, or transcripts
 
 Usage:
   vdl [options] URL [URL...]
+  vdl [options] -b FILE [URL...]
 
 Modes (pick one, default: video):
   -a, --audio        audio only, converted to mp3
@@ -24,6 +33,10 @@ Modes (pick one, default: video):
   -i, --info         print title/duration/available formats, download nothing
 
 Options:
+  -b, --batch FILE   read URLs from FILE, one per line ("-" for stdin).
+                     Blank lines and lines starting with # are skipped, and
+                     " # ..." after a URL is a trailing comment. Repeatable,
+                     and can be mixed with URLs on the command line.
   -o, --out DIR      output directory (default: $HOME/Downloads, or $VDL_OUT)
   -f, --format SPEC  raw yt-dlp format selector (e.g. "bv*[height<=720]+ba")
   -q, --quality N    cap video height, e.g. -q 1080
@@ -34,6 +47,7 @@ Options:
                          needed for private, members-only, or age-gated videos
   -p, --playlist     download the whole playlist, not just the one video
   -w, --password PW  password for a password-protected video (Vimeo)
+      --no-mark      don't comment out finished URLs in -b files
   -h, --help         this text
 
 Examples:
@@ -44,12 +58,40 @@ Examples:
   vdl -c chrome "https://vimeo.com/private-one"  # uses your Chrome login
   vdl -w PASSWORD "https://vimeo.com/123456789"  # password-protected
   vdl -e -q 1080 URL                             # 1080p, edit-ready codecs
+  vdl -b links.txt                               # one URL per line
 
 Notes:
+  Each URL is downloaded on its own; a failure doesn't stop the rest.
+  vdl exits 1 if any URL failed and lists the failures at the end. With -b,
+  each URL that downloads is commented out in the batch file as
+  "# done YYYY-MM-DD: URL", so re-running the same file retries only what's
+  left. Use --no-mark to leave the file untouched.
+
   YouTube sometimes 403s a given "player client". vdl retries automatically
   across several clients before giving up. If everything fails, the video is
   probably login-gated -- retry with -c chrome (or your browser).
+  Age-gated, private and members-only videos are flagged "needs login".
 __HELP__
+}
+
+# Append the URLs in a batch file to URLS. A "#" only starts a trailing
+# comment when whitespace precedes it: URLs carry "#" in fragments
+# (vimeo.com/123#t=30s), so "url#frag" must survive intact.
+read_batch() {
+  local src="$1" line n=0 file="$1"
+  [[ "$src" == "-" ]] && { src=/dev/stdin; file=""; }
+  [[ -r "$src" ]] || { echo "vdl: can't read batch file: $1" >&2; exit 2; }
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    n=$((n+1))
+    line="${line%$'\r'}"                         # files saved on Windows
+    line="${line%%[[:space:]]#*}"
+    line="${line#"${line%%[![:space:]]*}"}"      # trim leading whitespace
+    line="${line%"${line##*[![:space:]]}"}"      # trim trailing whitespace
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    URLS+=("$line")
+    SRC_FILE+=("$file")
+    SRC_LINE+=("$n")
+  done < "$src"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -61,32 +103,44 @@ while [[ $# -gt 0 ]]; do
     -f|--format)     FMTOVERRIDE="$2"; shift 2 ;;
     -q|--quality)    QMAX="$2"; shift 2 ;;
     -e|--editable)   EDIT=1; shift ;;
-    -c|--cookies)    EXTRA+=(--cookies-from-browser "$2"); shift 2 ;;
+    -c|--cookies)    COOKIES="$2"; EXTRA+=(--cookies-from-browser "$2"); shift 2 ;;
     -p|--playlist)   EXTRA+=(--yes-playlist); shift ;;
     -w|--password)   VPASS="$2"; EXTRA+=(--video-password "$2"); shift 2 ;;
+    -b|--batch)      BATCH=1; read_batch "$2"; shift 2 ;;
+    --no-mark)       MARK=0; shift ;;
     -h|--help)       usage; exit 0 ;;
     --)              shift; break ;;
     -*)              echo "vdl: unknown option $1" >&2; usage >&2; exit 2 ;;
     *)               break ;;
   esac
 done
+for a in "$@"; do URLS+=("$a"); SRC_FILE+=(""); SRC_LINE+=(""); done
 
-[[ $# -gt 0 ]] || { usage >&2; exit 2; }
+if [[ ${#URLS[@]} -eq 0 ]]; then
+  if [[ $BATCH -eq 1 ]]; then
+    echo "vdl: no URLs in batch file (every line blank or commented out)" >&2
+  else
+    usage >&2
+  fi
+  exit 2
+fi
 command -v yt-dlp >/dev/null || { echo "vdl: yt-dlp not found (brew install yt-dlp)" >&2; exit 1; }
+
+ORIG=("${URLS[@]}")   # as written in the batch file, before any rewrite
 
 # A password-protected Vimeo link only resolves through the player endpoint --
 # the plain vimeo.com/ID form dies at an OAuth check before the password is
 # ever used. Rewrite it so the password actually works.
 if [[ -n "$VPASS" ]]; then
   REWRITTEN=()
-  for a in "$@"; do
+  for a in "${URLS[@]}"; do
     if [[ "$a" =~ ^https?://(www\.)?vimeo\.com/([0-9]+) ]]; then
       REWRITTEN+=("https://player.vimeo.com/video/${BASH_REMATCH[2]}")
     else
       REWRITTEN+=("$a")
     fi
   done
-  set -- "${REWRITTEN[@]}"
+  URLS=("${REWRITTEN[@]}")
 fi
 
 # Compose the format selector from -f / -q / -e rather than letting the last
@@ -105,13 +159,20 @@ else
 fi
 
 mkdir -p "$OUT"
-TEMPLATE="$OUT/%(title).200B [%(id)s].%(ext)s"
-COMMON=(--no-playlist --restrict-filenames --newline --progress -o "$TEMPLATE")
+NAME="%(title).200B [%(id)s].%(ext)s"
+COMMON=(--no-playlist --restrict-filenames --newline --progress)
 
-# Mode-specific yt-dlp arguments.
+# yt-dlp's stderr is copied here so a failure can be classified. STAGE is the
+# current transcript staging dir, if any.
+ERRLOG="$(mktemp "${TMPDIR:-/tmp}/vdl.XXXXXX")"
+STAGE=""
+trap 'rm -f "$ERRLOG"; [[ -n "$STAGE" ]] && rm -rf "$STAGE"' EXIT
+
+# Mode-specific yt-dlp arguments. Subtitles are "en,en-orig", never "en.*":
+# a wildcard pulls dozens of auto-translations and trips YouTube's rate limit.
 case "$MODE" in
   info)
-    for url in "$@"; do
+    for url in "${URLS[@]}"; do
       echo "=== $url"
       yt-dlp --no-playlist ${EXTRA[@]+"${EXTRA[@]}"} \
         --print "title: %(title)s" \
@@ -137,36 +198,125 @@ esac
 # YouTube gates media URLs per "player client"; which one works varies by video
 # and changes over time. Try the good ones in order rather than failing at the
 # first 403. Non-YouTube sites ignore this arg, so only loop for YouTube.
-case "$*" in
-  *youtube.com*|*youtu.be*) CLIENTS=("default,mweb" "mweb" "tv_simply" "web_embedded" "android") ;;
-  *)                        CLIENTS=("") ;;
-esac
+# One URL per yt-dlp call: a batch run through a single call would re-download
+# everything under the next client whenever any one URL failed.
+#
+# Only errors that another client can plausibly fix are worth retrying: a 403
+# on the media URL, or a client that doesn't offer the requested format (-e
+# asks for h264, which some clients don't list). A dead link, a private video
+# or a full disk fails the same way under every client, so stop at once.
+CLIENT_ERRORS='HTTP Error 403|Requested format is not available'
 
-ok=0
-for client in "${CLIENTS[@]}"; do
-  CARG=()
-  [[ -n "$client" ]] && CARG=(--extractor-args "youtube:player_client=$client")
-  if yt-dlp "${COMMON[@]}" "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} \
-       ${CARG[@]+"${CARG[@]}"} "$@"; then
-    ok=1
-    break
-  fi
-  [[ -n "$client" ]] && echo "vdl: player client '$client' failed, trying next..." >&2
-done
+# Errors that mean the site wants a logged-in user: age gates, private and
+# members-only videos, YouTube's bot check. yt-dlp's own hint for all of these
+# is "Use --cookies-from-browser or --cookies", so match that too. vdl's answer
+# is -c BROWSER.
+LOGIN_ERRORS='Sign in to confirm|--cookies-from-browser|Private video|members-only|Join this channel'
 
-if [[ $ok -eq 0 ]]; then
-  echo "vdl: download failed." >&2
-  echo "     If the video is private, age-gated, members-only, or on Vimeo" >&2
-  echo "     (Vimeo now requires a login), retry with:  vdl -c chrome <url>" >&2
-  exit 1
-fi
+download_one() {
+  local url="$1" dir="$2" client CARG
+  local clients=("")
+  case "$url" in
+    *youtube.com*|*youtu.be*) clients=("default,mweb" "mweb" "tv_simply" "web_embedded" "android") ;;
+  esac
+  for client in "${clients[@]}"; do
+    CARG=()
+    [[ -n "$client" ]] && CARG=(--extractor-args "youtube:player_client=$client")
+    # stdout passes straight through; stderr is shown and also kept in ERRLOG.
+    # With pipefail the if sees yt-dlp's status, not tee's.
+    if { yt-dlp "${COMMON[@]}" -o "$dir/$NAME" "${ARGS[@]}" ${EXTRA[@]+"${EXTRA[@]}"} \
+           ${CARG[@]+"${CARG[@]}"} "$url" 2>&1 >&3 | tee "$ERRLOG" >&2; } 3>&1; then
+      return 0
+    fi
+    [[ -n "$client" ]] || return 1
+    if ! grep -qE "$CLIENT_ERRORS" "$ERRLOG"; then
+      echo "vdl: not a player-client error, so not trying other clients" >&2
+      return 1
+    fi
+    echo "vdl: player client '$client' failed, trying next..." >&2
+  done
+  return 1
+}
 
-# Turn any freshly written subtitle file into a readable plain-text transcript.
-if [[ "$MODE" == "transcript" ]]; then
-  while IFS= read -r -d '' sub; do
-    txt="${sub%.*}.txt"
+# Move this run's subtitles out of STAGE into OUT, writing a plain-text
+# transcript next to each. Only STAGE is scanned, so subtitle files already in
+# OUT from earlier runs are never touched.
+finish_transcripts() {
+  local sub name txt
+  for sub in "$STAGE"/*.srt "$STAGE"/*.vtt; do
+    [[ -e "$sub" ]] || continue
+    name="${sub##*/}"
+    txt="$OUT/${name%.*}.txt"
     sed -E '/^WEBVTT/d; /^(Kind|Language|NOTE):/d; /^[0-9]+$/d; /-->/d; s/<[^>]*>//g; /^[[:space:]]*$/d' "$sub" \
       | awk '!seen[$0]++' > "$txt"
+    mv -f "$sub" "$OUT/$name"
     echo "[transcript] $txt"
-  done < <(find "$OUT" -maxdepth 1 \( -name '*.srt' -o -name '*.vtt' \) -newermt '-10 minutes' -print0)
+  done
+}
+
+# Comment out a finished URL in its batch file. Done right after each
+# download, so an interrupted batch still records its progress. Lines are
+# matched by number, and only if that line still holds the URL: the file may
+# have been edited while a long batch ran. awk + cat, rather than sed -i
+# (BSD and GNU disagree) or mv (would drop the file's permissions).
+mark_done() {
+  local file="$1" n="$2" url="$3" tmp
+  [[ $MARK -eq 1 && -n "$file" && -w "$file" ]] || return 0
+  tmp="$(mktemp "${TMPDIR:-/tmp}/vdl.XXXXXX")"
+  if URL="$url" DONE="# done $(date +%Y-%m-%d): " awk '
+       NR == n { if (index($0, ENVIRON["URL"])) { $0 = ENVIRON["DONE"] $0; hit = 1 } }
+       { print }
+       END { exit !hit }' n="$n" "$file" > "$tmp"; then
+    cat "$tmp" > "$file"
+  else
+    echo "vdl: $file changed during the run; not marking $url as done" >&2
+  fi
+  rm -f "$tmp"
+}
+
+FAILED=()     # one entry per failure: "URL" or "URL  # needs login"
+LOGIN=0
+total=${#URLS[@]}
+i=0
+for url in "${URLS[@]}"; do
+  i=$((i+1))
+  k=$((i-1))
+  [[ $total -gt 1 ]] && echo "=== [$i/$total] $url"
+  dir="$OUT"
+  if [[ "$MODE" == "transcript" ]]; then
+    STAGE="$(mktemp -d "$OUT/.vdl-tmp.XXXXXX")"
+    dir="$STAGE"
+  fi
+  if download_one "$url" "$dir"; then
+    [[ -n "$STAGE" ]] && finish_transcripts
+    mark_done "${SRC_FILE[$k]}" "${SRC_LINE[$k]}" "${ORIG[$k]}"
+  elif grep -qE "$LOGIN_ERRORS" "$ERRLOG"; then
+    if [[ -n "$COOKIES" ]]; then
+      echo "vdl: needs a login, even with cookies from $COOKIES: is that browser signed in to the site?" >&2
+    else
+      echo "vdl: needs a login (age-gated, private or members-only): retry with -c BROWSER" >&2
+    fi
+    FAILED+=("$url  # needs login")
+    LOGIN=$((LOGIN+1))
+  else
+    echo "vdl: download failed: $url" >&2
+    FAILED+=("$url")
+  fi
+  if [[ -n "$STAGE" ]]; then rm -rf "$STAGE"; STAGE=""; fi
+done
+
+[[ ${#FAILED[@]} -eq 0 ]] && exit 0
+
+if [[ $total -gt 1 ]]; then
+  echo "vdl: ${#FAILED[@]} of $total downloads failed:" >&2
+  printf '     %s\n' "${FAILED[@]}" >&2
 fi
+if [[ $LOGIN -gt 0 && -z "$COOKIES" ]]; then
+  echo "     URLs marked 'needs login' want a signed-in browser: retry them with" >&2
+  echo "     -c chrome|safari|firefox|brave (whichever is logged in to the site)." >&2
+fi
+if [[ $LOGIN -lt ${#FAILED[@]} ]]; then
+  echo "     If a video is private or members-only, or on Vimeo (which now" >&2
+  echo "     requires a login), retry with -c BROWSER as well." >&2
+fi
+exit 1
