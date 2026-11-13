@@ -1,4 +1,4 @@
-.PHONY: install test test-sh test-swift lint try
+.PHONY: install test test-sh test-swift lint try app
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -17,6 +17,10 @@ test-swift:
 
 lint:
 	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp
+
+# The Mac app, built and run from the repo (real yt-dlp, real network).
+app:
+	swift run VDLApp
 
 # Manual, real-network runs against sandbox/links.txt (gitignored). Downloads
 # land in sandbox/downloads; the full output is saved to sandbox/logs.

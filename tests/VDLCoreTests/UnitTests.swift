@@ -93,6 +93,8 @@ struct ProgressTests {
         let p = DownloadProgress(line: "[vdl-progress] downloading|440|NA|880.0|3957.79|NA|NA")
         #expect(p == DownloadProgress(status: "downloading", downloadedBytes: 440, totalBytes: 880, speed: 3957.79))
         #expect(p?.fraction == 0.5)
+        #expect(DownloadProgress(line: "[vdl-progress] finished|1|1|NA|NA|NA|18|A | B")?.title == "A | B")
+        #expect(DownloadProgress(line: "[vdl-progress] finished|1|1|NA|NA|NA|18|NA")?.title == nil)
         #expect(DownloadProgress(line: "[download] 50%") == nil)
         #expect(DownloadProgress(line: "[vdl-progress] too|few") == nil)
     }

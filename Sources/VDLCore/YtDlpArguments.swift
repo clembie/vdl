@@ -10,7 +10,8 @@ public enum YtDlpArguments {
     public static let progressTag = "[vdl-progress] "
     public static let fileTag = "[vdl-file] "
     static let progressTemplate = "download:\(progressTag)%(progress.status)s|%(progress.downloaded_bytes)s|"
-        + "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.format_id)s"
+        + "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.format_id)s|"
+        + "%(info.title)s"
 
     /// Flags the app adds that bin/vdl doesn't, each taking one value.
     public static let appOnlyFlags: Set<String> = ["--progress-template", "--print", "--ffmpeg-location"]

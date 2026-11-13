@@ -39,28 +39,45 @@ public final class YtDlpProcess: @unchecked Sendable {
         process.standardOutput = out
         process.standardError = err
 
-        out.fileHandleForReading.readabilityHandler = { h in self.consume(h.availableData, from: .stdout, onLine) }
-        err.fileHandleForReading.readabilityHandler = { h in self.consume(h.availableData, from: .stderr, onLine) }
-
         let status: Int32 = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Int32, Error>) in
+                // Finish once both pipes are at EOF *and* the process has exited:
+                // output can still be in flight after exit (the final-path line is
+                // printed just before it). Each of the three signals leaves once.
+                let done = DispatchGroup()
+                for (pipe, stream) in [(out, Stream.stdout), (err, .stderr)] {
+                    done.enter()
+                    pipe.fileHandleForReading.readabilityHandler = { h in
+                        let data = h.availableData
+                        if data.isEmpty {
+                            h.readabilityHandler = nil
+                            done.leave()
+                        } else {
+                            self.consume(data, from: stream, onLine)
+                        }
+                    }
+                }
+                done.enter()
                 process.terminationHandler = { p in
-                    out.fileHandleForReading.readabilityHandler = nil
-                    err.fileHandleForReading.readabilityHandler = nil
                     if self.lock.withLock({ self.cancelled }) {
-                        // Don't drain: a child (ffmpeg merging) may still hold the
-                        // pipes open, and reading to EOF would wait for it.
+                        // Don't wait for EOF: a child (ffmpeg merging) may still hold
+                        // the pipes open.
+                        out.fileHandleForReading.readabilityHandler = nil
+                        err.fileHandleForReading.readabilityHandler = nil
                         cont.resume(throwing: CancellationError())
                         return
                     }
-                    // Pick up whatever arrived after the last readability callback,
-                    // e.g. the final-path line printed just before exit.
-                    self.consume(out.fileHandleForReading.readDataToEndOfFile(), from: .stdout, onLine)
-                    self.consume(err.fileHandleForReading.readDataToEndOfFile(), from: .stderr, onLine)
-                    self.flush(onLine)
-                    cont.resume(returning: p.terminationStatus)
+                    done.leave()
+                    done.notify(queue: .global()) {
+                        self.flush(onLine)
+                        cont.resume(returning: p.terminationStatus)
+                    }
                 }
-                do { try process.run() } catch { cont.resume(throwing: error) }
+                do { try process.run() } catch {
+                    out.fileHandleForReading.readabilityHandler = nil
+                    err.fileHandleForReading.readabilityHandler = nil
+                    cont.resume(throwing: error)
+                }
             }
         } onCancel: {
             self.cancel()

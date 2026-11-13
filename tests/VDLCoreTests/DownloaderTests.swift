@@ -21,7 +21,7 @@ struct DownloaderTests {
         _ = try await stub.downloader(["STUB_FAIL": "1"]).download(YT, options: DownloadOptions(), to: stub.out, onEvent: { log.record($0) })
         let progress = log.events.compactMap { if case .progress(let p) = $0 { p } else { nil } }
         #expect(progress.first == DownloadProgress(status: "downloading", downloadedBytes: 500, totalBytes: 1000,
-                                                   speed: 250.5, eta: 2, formatID: "137"))
+                                                   speed: 250.5, eta: 2, formatID: "137", title: "Stub|Title"))
         #expect(progress.first?.fraction == 0.5)
         let attempts = log.events.compactMap { if case .attempt(let c) = $0 { c } else { nil } }
         #expect(attempts == ["default,mweb", "mweb"])

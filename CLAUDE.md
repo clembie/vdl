@@ -13,8 +13,11 @@ Claude.
   `curl_cffi>=0.15,<0.16` for Vimeo, symlinks `bin/vdl` into `~/.local/bin`.
 - `tests/run.sh` — offline tests. `tests/stub/yt-dlp` is a fake yt-dlp that logs
   the argv vdl builds and can fail N times (`STUB_FAIL=N`) to simulate 403s.
-- `Package.swift`, `Sources/VDLCore/` — the start of a macOS app (same layout as
-  `../hap-cutter`): a UI-free Swift port of `bin/vdl`'s logic. No app target yet.
+- `Package.swift`, `Sources/VDLCore/` — the macOS app's UI-free core (same layout
+  as `../hap-cutter`): a Swift port of `bin/vdl`'s logic, plus `DownloadQueue`
+  (one download at a time, saved between launches).
+- `Sources/VDLApp/` — the SwiftUI app: link field, queue rows, settings panel.
+  `make app` runs it.
 - `tests/VDLCoreTests/` — swift-testing suite. `ParityTests` runs `bin/vdl` and
   `VDLCore` against the same stub and requires identical yt-dlp argv.
 - `TODO.md` — known gaps and bugs; the backlog.
@@ -45,5 +48,9 @@ Claude.
   both together; the parity tests fail otherwise. Flags only the app passes
   (progress template, `--print`, `--ffmpeg-location`) are listed in
   `YtDlpArguments.appOnlyFlags`.
+- Keep logic in `VDLCore` where the stub can test it; `VDLApp` is views and
+  AppKit glue. To look at the app offline, run it with
+  `VDL_TOOLS_DIR=tests/stub STUB_LOG=… VDL_QUEUE_FILE=…` (add `STUB_SLEEP=600` to
+  keep a download "running").
 - Real-network checks are manual. Good test URLs: a short public YouTube video
   for the default path and `-e`, and `vdl -i URL` before anything long.

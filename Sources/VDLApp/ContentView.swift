@@ -1,0 +1,398 @@
+import AppKit
+import SwiftUI
+import VDLCore
+
+struct ContentView: View {
+    @Bindable var model: AppModel
+    @State private var isDropTargeted = false
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LinkBar(model: model)
+            Divider()
+            QueueList(model: model, queue: model.queue)
+            Divider()
+            SettingsPanel(model: model)
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            model.add(urls)
+            return true
+        } isTargeted: { isDropTargeted = $0 }
+        .overlay {
+            if isDropTargeted {
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(Color.accentColor, lineWidth: 4)
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+struct LinkBar: View {
+    @Bindable var model: AppModel
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top, spacing: 8) {
+                // Vertical so a pasted list keeps its line breaks (and its # comments).
+                TextField("Paste or drop links…", text: $model.linkText, axis: .vertical)
+                    .lineLimit(1...4)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focused)
+                    .onSubmit { model.addLinkText(); focused = false }
+                Button("Add") { model.addLinkText(); focused = false }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(model.linkText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            if let notice = model.notice {
+                Text(notice).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(12)
+    }
+}
+
+struct QueueList: View {
+    var model: AppModel
+    var queue: DownloadQueue
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Downloads").font(.headline)
+                Spacer()
+                if queue.items.contains(where: \.canRetry) {
+                    Button("Retry Failed") { model.retryFailed() }
+                }
+                Button("Clear Finished") { queue.clearFinished() }
+                    .disabled(!queue.items.contains { $0.state == .done })
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+
+            if queue.items.isEmpty {
+                VStack(spacing: 6) {
+                    Image(systemName: "arrow.down.circle").font(.largeTitle).foregroundStyle(.tertiary)
+                    Text("Paste links (⌘V), drop them here, or open a links file (⌘O).")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(queue.items) { item in
+                                ItemRow(item: item, model: model)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 8)
+                                    .id(item.id)
+                                Divider().padding(.leading, 40)
+                            }
+                        }
+                    }
+                    // New links go at the bottom; keep them in view.
+                    .onChange(of: queue.items.last?.id) { _, id in
+                        if let id { withAnimation { proxy.scrollTo(id, anchor: .bottom) } }
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+}
+
+struct ItemRow: View {
+    var item: DownloadItem
+    var model: AppModel
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: item.options.mode.symbol)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+                .padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title ?? displayURL)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                HStack(spacing: 6) {
+                    if item.title != nil {
+                        Text(displayURL).lineLimit(1).truncationMode(.middle)
+                        Text("·")
+                    }
+                    if item.state == .queued {
+                        OptionsMenu(item: item)
+                    } else {
+                        Text(item.options.summary)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                status
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            actions
+        }
+        .contentShape(Rectangle())
+        .contextMenu { menu }
+    }
+
+    private var displayURL: String {
+        item.url.replacing(/^https?:\/\/(www\.)?/, with: "")
+    }
+
+    @ViewBuilder private var status: some View {
+        switch item.state {
+        case .queued:
+            Text("Waiting").font(.caption).foregroundStyle(.secondary)
+        case .running:
+            VStack(alignment: .leading, spacing: 2) {
+                if let fraction = item.progress?.fraction, item.activity == nil {
+                    ProgressView(value: fraction)
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
+                Text(item.activity ?? progressText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+        case .done:
+            Text(item.output.map { "Saved \($0.lastPathComponent)" } ?? "Done")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+        case .needsLogin(let message):
+            Label(loginHint, systemImage: "lock.fill")
+                .font(.caption)
+                .foregroundStyle(.orange)
+                .help(message)
+        case .failed(let message):
+            Text(message)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .textSelection(.enabled)
+        case .cancelled:
+            Text("Cancelled").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var loginHint: String {
+        if let used = Browser.named(item.options.cookiesFromBrowser) {
+            return "Still needs a login with \(used.displayName)'s cookies. Is \(used.displayName) signed in to the site?"
+        }
+        return "Needs a login: age-gated, private or members-only."
+    }
+
+    /// "62% of 473 MB · 4.1 MB/s · 2 min left · part 2"
+    private var progressText: String {
+        guard let p = item.progress else { return "Starting…" }
+        var parts: [String] = []
+        if let f = p.fraction {
+            let total = p.totalBytes.map { " of " + ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? ""
+            parts.append("\(Int(f * 100))%\(total)")
+        }
+        if let speed = p.speed { parts.append(ByteCountFormatter.string(fromByteCount: Int64(speed), countStyle: .file) + "/s") }
+        if let eta = p.eta, eta > 0 { parts.append(Self.eta(eta)) }
+        if item.part > 1 { parts.append("part \(item.part)") }
+        return parts.isEmpty ? "Downloading…" : parts.joined(separator: " · ")
+    }
+
+    static func eta(_ seconds: Double) -> String {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .short
+        f.allowedUnits = seconds >= 3600 ? [.hour, .minute] : seconds >= 60 ? [.minute] : [.second]
+        return (f.string(from: seconds) ?? "") + " left"
+    }
+
+    @ViewBuilder private var actions: some View {
+        HStack(spacing: 8) {
+            if case .needsLogin = item.state {
+                retryWithLogin
+            }
+            if item.isActive {
+                iconButton("xmark", help: "Cancel") { model.queue.cancel(item) }
+            } else if item.canRetry, !isLoginFailure {
+                // A login failure only gets "Retry with…"; a plain retry is in the context menu.
+                iconButton("arrow.clockwise", help: "Retry") { model.queue.retry(item) }
+            } else if item.state == .done, item.output != nil {
+                iconButton("magnifyingglass", help: "Show in Finder") { revealOutput() }
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private var isLoginFailure: Bool {
+        if case .needsLogin = item.state { return true }
+        return false
+    }
+
+    /// "Retry with Brave" when a browser is chosen in the settings (and wasn't
+    /// already tried); otherwise a menu of browsers.
+    @ViewBuilder private var retryWithLogin: some View {
+        let used = Browser.named(item.options.cookiesFromBrowser)
+        if model.browser != .none, model.browser != used {
+            Button("Retry with \(model.browser.displayName)") {
+                model.queue.retry(item, cookiesFrom: model.browser.rawValue)
+            }
+            .controlSize(.small)
+        } else {
+            Menu("Retry with…") {
+                ForEach(Browser.allCases.filter { $0 != .none }) { browser in
+                    Button(browser.displayName) { model.queue.retry(item, cookiesFrom: browser.rawValue) }
+                }
+            }
+            .controlSize(.small)
+            .fixedSize()
+            .help("Use the logins from a browser where you're signed in to the site")
+        }
+    }
+
+    private func iconButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol) }
+            .buttonStyle(.borderless)
+            .help(help)
+    }
+
+    private func revealOutput() {
+        if let url = item.output { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button("Copy Link") { copy(item.url) }
+        switch item.state {
+        case .failed(let message), .needsLogin(let message):
+            Button("Copy Error") { copy(message) }
+        default:
+            EmptyView()
+        }
+        Button("Copy Log") { copy(item.log.joined(separator: "\n")) }
+            .disabled(item.log.isEmpty)
+        if item.output != nil {
+            Button("Show in Finder") { revealOutput() }
+        }
+        Divider()
+        if item.canRetry {
+            Button("Retry") { model.queue.retry(item) }
+        }
+        if item.isActive {
+            Button("Cancel") { model.queue.cancel(item) }
+        }
+        Button("Remove from List") { model.queue.remove(item) }
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
+/// Mode and quality for a link that hasn't started yet.
+struct OptionsMenu: View {
+    var item: DownloadItem
+
+    var body: some View {
+        Menu {
+            Picker("Download as", selection: binding(\.mode)) {
+                ForEach(DownloadMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
+            }
+            if item.options.mode == .video {
+                Picker("Quality", selection: Binding(
+                    get: { Quality(rawValue: item.options.maxHeight ?? 0) ?? .best },
+                    set: { item.options.maxHeight = $0.maxHeight })) {
+                    ForEach(Quality.allCases) { Text($0.displayName).tag($0) }
+                }
+                Toggle("Editing-friendly (H.264/AAC)", isOn: binding(\.editable))
+            }
+        } label: {
+            // The borderless style ignores the row's caption font unless it's set here.
+            Text(item.options.summary).font(.caption)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+
+    private func binding<T>(_ path: WritableKeyPath<DownloadOptions, T>) -> Binding<T> {
+        Binding(get: { item.options[keyPath: path] }, set: { item.options[keyPath: path] = $0 })
+    }
+}
+
+struct SettingsPanel: View {
+    @Bindable var model: AppModel
+
+    private let labelWidth: CGFloat = 64
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            row("Download") {
+                Picker("Download as", selection: $model.mode) {
+                    ForEach(DownloadMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+                Text("for links you add next").font(.caption).foregroundStyle(.secondary)
+            }
+            row("Video") {
+                Picker("Quality", selection: $model.quality) {
+                    ForEach(Quality.allCases) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Toggle("Editing-friendly (H.264/AAC)", isOn: $model.editable)
+                    .help("Without this, best quality is often AV1 + Opus, which Resolve, Premiere and QuickTime won't import.")
+            }
+            .disabled(model.mode != .video)
+            row("Logins") {
+                Picker("Logins from", selection: $model.browser) {
+                    ForEach(Browser.allCases) { Text($0.displayName).tag($0) }
+                }
+                .labelsHidden()
+                .fixedSize()
+                Text("for age-gated, private and members-only videos")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            row("Save to") {
+                Text(model.outputDirectory.path(percentEncoded: false)
+                    .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .lineLimit(1)
+                    .truncationMode(.head)  // the end of a path is the informative part
+                    .foregroundStyle(.secondary)
+                    .help(model.outputDirectory.path)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("Choose…") { model.chooseOutputDirectory() }
+                Button { model.revealOutputDirectory() } label: { Image(systemName: "folder") }
+                    .help("Open in Finder")
+            }
+            row("Tools") {
+                if let status = model.toolStatus {
+                    Text(status.text)
+                        .font(.caption)
+                        .foregroundStyle(status.isError ? .red : .secondary)
+                        .lineLimit(2)
+                        .textSelection(.enabled)
+                } else {
+                    Text("Checking yt-dlp…").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { model.checkTools() } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.borderless)
+                    .help("Check again")
+            }
+        }
+        .padding(14)
+    }
+
+    /// A labelled settings row whose content stretches to the panel width.
+    private func row<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 10) {
+            Text(label).frame(width: labelWidth, alignment: .trailing)
+            HStack(spacing: 8) { content() }
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}

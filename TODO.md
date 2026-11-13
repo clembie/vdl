@@ -26,9 +26,12 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 
 - [x] `VDLCore`: Swift port of the download logic, with parity tests against
       `bin/vdl` through the stub.
-- [ ] App target: paste/drop links, queue rows with progress, per-row mode and
+- [x] App target: paste/drop links, queue rows with progress, per-row mode and
       quality, editable / logins / output folder panel, "needs login" →
-      "Retry with <browser>". Reuse hap-cutter's ExportQueue pattern.
+      "Retry with <browser>". Queue saved between launches.
+- [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent.
+- [ ] Playlist links download only the one video (DownloadOptions.wholePlaylist
+      is never set); comes with the playlist prompt below.
 - [ ] Metadata on add via `yt-dlp -J`: title, thumbnail, duration, available
       heights, subtitles, size estimate; playlist prompt.
 - [ ] Inline Vimeo password prompt; pass it via a private config file, not argv.

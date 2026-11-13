@@ -12,12 +12,12 @@
 # an empty media file at the -o template and print "[vdl-file] <path>".
 # STUB_SLEEP=N sleeps N seconds before anything else, to test cancelling.
 set -u
+[[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
 [[ -n "${STUB_SLEEP:-}" ]] && exec sleep "$STUB_SLEEP"
 n_file="$STUB_LOG.count"
 n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 ))
 echo "$n" > "$n_file"
 { printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG"
-[[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
 (( n <= ${STUB_FAIL:-0} )) && { echo "${STUB_ERR:-ERROR: HTTP Error 403: Forbidden}" >&2; exit 1; }
 
 tmpl=""; prev=""; progress=0; print=0; ext=mp4
@@ -38,8 +38,8 @@ if [[ "${STUB_SUBS:-0}" == 1 ]]; then
   printf '1\n00:00:00,000 --> 00:00:01,000\nhello world\n\n2\n00:00:01,000 --> 00:00:02,000\nhello world\n' > "$(out en.srt)"
 fi
 if [[ $progress == 1 ]]; then
-  echo "[vdl-progress] downloading|500|1000|NA|250.5|2|137"
-  echo "[vdl-progress] finished|1000|1000|NA|NA|NA|137"
+  echo "[vdl-progress] downloading|500|1000|NA|250.5|2|137|Stub|Title"
+  echo "[vdl-progress] finished|1000|1000|NA|NA|NA|137|Stub|Title"
 fi
 if [[ $print == 1 ]]; then
   : > "$(out "$ext")"

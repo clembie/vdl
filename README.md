@@ -92,6 +92,27 @@ commands.
 
 See `TODO.md` for the backlog.
 
+## Mac app (in progress)
+
+`make app` builds and runs a SwiftUI front end from the repo. It uses the same
+yt-dlp and ffmpeg as the command-line tool (found in `~/.local/bin` or Homebrew).
+
+- **Adding links:** press ⌘V anywhere outside the link field, type or paste into
+  the field and press Return, drop links or `.webloc` files on the window, or
+  open a links file with ⌘O. Pasted text can be a links file (with `#`
+  comments), a list, or prose; every link in it is picked up.
+- **Settings** at the bottom (Video/Audio/Transcript, quality, editing-friendly,
+  logins, folder) apply to links added next. A link that hasn't started yet can
+  be changed from its row.
+- **Downloads** run one at a time, in order. An age-gated or private video shows
+  "Needs a login" with a **Retry with…** button for your browser's logins.
+  Right-click a row to copy its link, error or yt-dlp log.
+- The list is saved in `~/Library/Application Support/VDL/queue.json`. Quitting
+  mid-download picks up where it left off on the next launch.
+
+Not there yet: video details before downloading, Vimeo passwords, managing
+yt-dlp updates, and a signed .app. See `TODO.md`.
+
 ## Trying it from the repo
 
 `make try` runs `bin/vdl` (no install needed) on `sandbox/links.txt`, which it
