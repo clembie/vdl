@@ -21,6 +21,10 @@ Claude.
 - `tests/VDLCoreTests/` — swift-testing suite. `ParityTests` runs `bin/vdl` and
   `VDLCore` against the same stub and requires identical yt-dlp argv.
 - `TODO.md` — known gaps and bugs; the backlog.
+- `plans/` — design plans, one markdown file per piece of work. Each opens with
+  "Where things stand": keep it current when work moves.
+- `qa/` — manual QA checklists (standalone HTML, ticks and notes saved in the
+  browser, "Copy results" for pasting back). One per phase or feature.
 
 ## Commands
 

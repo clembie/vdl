@@ -1,5 +1,9 @@
 # Backlog
 
+Larger planned work lives in `plans/`; the current one is
+`plans/formats-subtitles-ffmpeg.md` (output formats, subtitle languages,
+bundled ffmpeg). Manual test checklists are in `qa/`.
+
 The skill split its work between the script and Claude: `vdl` downloads, and
 SKILL.md told Claude to check size first, verify the file with ffprobe, and
 warn about AV1. As a standalone tool, those steps need to move into the script.
