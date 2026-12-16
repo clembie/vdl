@@ -9,6 +9,9 @@ never be on the App Store, so it ships as a Developer ID download, the way
 
 Update this section whenever work moves.
 
+- **Decided 2026-12-16:** how each tool gets updated (see Decisions). yt-dlp
+  and deno update themselves; ffmpeg updates only with the app; the app
+  updates through Sparkle.
 - **Not started.** Waiting on Phase 0 of
   [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (QA of the
   details and .srt build, the log file, the clearer details line, commit) and on
@@ -44,31 +47,58 @@ changes, often within weeks. An app release can't keep pace, so the app needs
 its own yt-dlp updater (already on the TODO list as "Manage yt-dlp"). The
 bundled copy is the fallback for first launch and offline use.
 
+## Decisions
+
+**How each piece gets updated** (decided 2026-12-16):
+
+| Piece | Updated by | Why |
+|---|---|---|
+| yt-dlp | The app, using yt-dlp's own updater (`yt-dlp -U`) | Breaks when sites change, often within weeks. Essential. |
+| deno | The app, using deno's own updater (`deno upgrade`) | Rarely needed, but a new yt-dlp may require a newer deno than the app shipped with, which would break YouTube until the next app release. Same mechanism as yt-dlp, so cheap insurance. |
+| ffmpeg + ffprobe | App releases only | ffmpeg.org publishes no official Mac builds. Ours is a custom build (LGPL, dav1d, LAME), so updating it means building and publishing it ourselves, which is an app release anyway. Third-party builds differ in licence, codecs and signing, and some are Intel-only. Site changes don't affect ffmpeg, so nothing is urgent. |
+| The app (and the ffmpeg in it) | Sparkle | Without an app updater, recipients drift onto old versions and old ffmpeg. Moved from "later" into the first release (see open question 3). |
+
+Only each project's official release source is ever used: an updater that
+downloads and runs code is a security risk.
+
 ## Plan
 
 ### D1. Bundle the tools
 
-- `Tools` looks in `Contents/Helpers` first, then the updated yt-dlp in
-  Application Support, then Homebrew (for `make app`).
 - `Contents/Helpers`: `ffmpeg`, `ffprobe`, `yt-dlp`, `deno`. Each is signed
   separately with the hardened runtime before the app is signed.
+- `Tools` order:
+  - yt-dlp and deno: the updatable copies in Application Support (D2), then
+    `Contents/Helpers`, then Homebrew (for `make app`);
+  - ffmpeg and ffprobe: `Contents/Helpers`, then Homebrew.
 - The app always passes `--ffmpeg-location` (already does) and
-  `--js-runtimes deno:<bundled path>`. Add both to
+  `--js-runtimes deno:<path of the deno in use>`. Add both to
   `YtDlpArguments.appOnlyFlags`.
-- The Tools row shows each tool's version and where it came from (bundled or
-  updated).
+- The Tools row shows each tool's version and where it came from: bundled,
+  updated or Homebrew.
 
-### D2. Keep yt-dlp current
+### D2. Keep yt-dlp and deno current
 
-- On launch (at most daily), check yt-dlp's latest GitHub release.
-- Download `yt-dlp_macos` into `~/Library/Application Support/VDL/bin/` and
-  verify it against the release's `SHA2-256SUMS` (published and signed by
-  yt-dlp).
-- Swap it in only between downloads.
-- **Update yt-dlp** button in the Tools row, and a setting to turn automatic
-  updates off.
-- If a downloaded update fails a quick check (`--version`), keep the previous
-  copy.
+- **First launch:** copy the bundled `yt-dlp` and `deno` into
+  `~/Library/Application Support/VDL/bin/`. The copies inside the app can't be
+  changed without breaking its signature.
+- **Updating:** run each tool's own updater on its copy: `yt-dlp -U` (fetches
+  the standalone build from yt-dlp's GitHub releases and checks it against the
+  release's checksums) and `deno upgrade`.
+  - When: on launch at most once a day, and from an **Update** button in the
+    Tools row.
+  - Only between downloads, never during one: queue new downloads behind a
+    running update.
+- **Rollback:** keep the previous copy of each. If the new one fails a quick
+  check (`--version`), switch back and say so in the Tools row.
+- **Controls:**
+  - a setting to turn automatic updates off;
+  - **Use bundled version** to reset a tool to the copy inside the app;
+  - after an app update, replace a copy that's older than the newly bundled
+    one.
+- **Tests:** the update decisions (when to update, rollback, choosing which
+  copy to use) live in `VDLCore` and run against stub tools, offline, like
+  the rest of `make test`.
 
 ### D3. Build, sign, notarize
 
@@ -119,10 +149,24 @@ unstapled `.dmg`. Where it uploads depends on open question 2.
     opens the right System Settings pane.
 - A short "Getting started" in the README and the release notes.
 
+### D7. App updates with Sparkle
+
+- Sparkle (the standard Mac app updater) from its Swift package, embedded in
+  `Contents/Frameworks` and signed by `build-app.sh` before the app.
+- **Check for Updates…** in the app menu, plus Sparkle's automatic daily check.
+- `publish-release.sh` also:
+  - signs the release `.zip` with Sparkle's EdDSA key;
+  - updates the appcast (the feed file Sparkle reads), hosted next to the
+    downloads (open question 2).
+
+  The private EdDSA key stays in this Mac's keychain, never in the repo.
+- Release notes from the tag message appear in Sparkle's update window.
+- **Proposed: in the first release.** If v1 ships without it, v1 users have no
+  way to hear about updates, and must replace the app by hand to get Sparkle at
+  all.
+
 ### Later
 
-- **App updates:** Sparkle (signed appcasts) once there are enough
-  recipients that "download the new .dmg" gets tedious.
 - **Command-line tool:** an "Install Command Line Tool" menu item that links
   `vdl` into `/usr/local/bin`, using the bundled tools. Only if recipients
   want the CLI.
@@ -145,10 +189,20 @@ Each is a short, throwaway experiment. Record the result here.
      `com.apple.security.cs.allow-jit`.
    - Size is about 100 MB. Compare with the other runtimes yt-dlp supports
      (node, bun, QuickJS): QuickJS is about 1 MB but slow.
-3. **Downloaded yt-dlp updates.** Confirm a binary the app downloads itself
-   (not quarantined) runs from Application Support when launched by a
-   notarized, hardened app.
-4. **Clean-Mac test.** A new macOS user account with no Homebrew on its PATH
+3. **Updated tools.** Using copies in Application Support launched by a
+   notarized, hardened app:
+   - `yt-dlp -U` and `deno upgrade` work on those copies (and on copies we've
+     re-signed);
+   - the binaries they download run. On Apple Silicon every binary must be at
+     least ad-hoc signed; official yt-dlp and deno releases are believed to be,
+     but that's unchecked;
+   - check whether yt-dlp's updater verifies a signature on its checksums
+     file, or only the checksums. If only the checksums, the app checks the
+     signature itself before swapping the new copy in.
+4. **Sparkle in a SwiftPM-built app.** There's no Xcode project, so
+   `build-app.sh` has to embed and sign `Sparkle.framework` (including its XPC
+   services) by hand. Confirm an update installs from a test appcast.
+5. **Clean-Mac test.** A new macOS user account with no Homebrew on its PATH
    (or a VM), to run the notarized `.dmg` end to end. This is the real
    acceptance test.
 
@@ -157,26 +211,29 @@ Each is a short, throwaway experiment. Record the result here.
 1. **Who gets it?** Roughly how many people, and are any on Intel Macs?
    HAP Cutter's build is Apple Silicon only (arm64). A universal build doubles
    the ffmpeg work.
-2. **Where do downloads live?** vdl has no git remote yet. Options:
+2. **Where do downloads live?** vdl has no git remote yet. Sparkle's appcast
+   has to live there too, at a URL that doesn't change, since every installed
+   copy checks it. Options:
    - GitHub releases: a private repo's releases are only visible to
      collaborators, so it's either a public repo or a separate public releases
      repo;
    - any web host or shared drive, with publish-release.sh uploading there
      instead.
 3. **What goes in the first release?** Proposed: ship what exists now
-   (downloads, details, .srt, queue) with the bundled tools, then add subtitle
-   languages and conversion as updates. The bundled tools are the hard part,
-   and recipients get value sooner. The alternative is waiting until the
-   features recipients need are in.
+   (downloads, details, .srt, queue) with the bundled tools, the tool updater
+   and Sparkle, then add subtitle languages and conversion as updates. The
+   bundled tools are the hard part, and recipients get value sooner. The
+   alternative is waiting until the features recipients need are in.
 4. **Licence:** MIT, like HAP Cutter?
 
 ## Order
 
 1. Phase 0 of `formats-subtitles-ffmpeg.md` (QA, log file, details line,
    commit).
-2. Spikes 1–3.
+2. Spikes 1–4.
 3. The bundled ffmpeg (Phase 2 of `formats-subtitles-ffmpeg.md`; needed for
    distribution regardless of conversion).
-4. D1, D2, D3: build the signed app, then run spike 4 on a clean Mac.
-5. D5, D6, D4: first release.
-6. Back to subtitle languages and conversion, shipped as updates.
+4. D1, D2, D3: build the signed app with its tool updater.
+5. D7 (Sparkle), then spike 5 on a clean Mac.
+6. D5, D6, D4: first release.
+7. Back to subtitle languages and conversion, shipped as updates.
