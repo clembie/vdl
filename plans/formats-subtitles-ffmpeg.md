@@ -18,7 +18,11 @@ Update this section whenever a phase moves.
 - **Now:** Phase 0. Run [`qa/details-and-srt.html`](../qa/details-and-srt.html)
   against that uncommitted build, then build the log file and the clearer
   details line, then commit.
-- **Next:** Phase 1 (subtitle languages).
+- **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1 and 3. See
+  [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
+  that work. Phases 1 and 3 follow as updates to the released app.
+- **As of 2026-12-16:** QA not yet run; the details/.srt work is still
+  uncommitted.
 
 ## Context
 
