@@ -134,7 +134,9 @@ unstapled `.dmg`. Where it uploads depends on open question 2.
   - dav1d (BSD);
   - yt-dlp (Unlicense, plus the licences of what its standalone build
     contains);
-  - deno (MIT).
+  - deno (MIT);
+  - zimg (WTFPL), if the HDR tone mapping proposed in
+    `formats-subtitles-ffmpeg.md` goes in.
 - An About or Licenses item in the Help menu.
 
 ### D6. First run for someone who isn't you

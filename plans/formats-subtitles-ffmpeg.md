@@ -21,8 +21,42 @@ Update this section whenever a phase moves.
 - **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1 and 3. See
   [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
   that work. Phases 1 and 3 follow as updates to the released app.
-- **As of 2026-12-16:** QA not yet run; the details/.srt work is still
-  uncommitted.
+- **QA, 2026-12-25: partly done, all passing so far.** Steps 6 (files) and 7
+  (command line) are checked; results are under "QA findings" below. Steps 1–5
+  (details line wording, the per-row menu, quit and resume) await the
+  checklist's copied results. The details/.srt work is still uncommitted.
+
+## QA findings (2026-12-25)
+
+From `qa/details-and-srt.html` steps 6 and 7, with yt-dlp 2026.12.12.
+
+- **Files are as expected.**
+  - Editing-friendly gave H.264 + AAC; best gave AV1 or VP9 + Opus.
+  - Subtitles were embedded, and the `.srt` was saved, wherever uploaded
+    English subtitles exist.
+  - The CLI (`make try ARGS="-e -s"`) produced the same codecs as the app, and
+    a byte-identical `.srt`.
+- **Size estimates are within 1%** on every row that had one (128, 142, 247,
+  971 and 2,219 MB). The "best" row of the 1080p TED talk (VP9) had no
+  estimate: YouTube gave no size for that format. Worth checking whether the
+  row then shows no size, or a misleading one.
+- **The quiet drop to 1080p happened as predicted.** "Why Your Flying Car Will
+  Be Electric" offers 2160p; Editing-friendly downloaded 1080p H.264. Exactly
+  what Phase 0's clearer details line is for.
+- **No `.srt` for that talk is correct.** It has no uploaded subtitles, only
+  automatic captions (157 languages). This is a real case for Phase 1's
+  ".srt falls back to automatic captions".
+- **Giornata nera at 288p is correct.** That upload's only heights are 288 and
+  132.
+- **The extra `bin_data` track** in TED downloads is the chapter list that
+  `--embed-metadata` writes. Harmless, but check during Phase 3 editor tests
+  that no editor shows it as a stray track.
+- **4K test videos are HDR10:** 10-bit, PQ transfer (smpte2084), BT.2020, 59.94
+  fps. This affects Phase 3 (see "HDR sources" there).
+- **YouTube warning:** "Some mweb client https formats have been skipped… SABR-only
+  streaming experiment". Downloads still worked. If YouTube widens SABR,
+  formats may disappear until yt-dlp catches up: one more reason for the
+  in-app yt-dlp updater (`distribution.md`, D2).
 
 ## Context
 
@@ -226,6 +260,14 @@ WAV (PCM, 24-bit), MP3.
   source. They keep 10-bit and HDR where 8-bit H.264 would damage them.
 - **Deciding whether to convert:** ffprobe the downloaded file and compare
   codecs with the preset.
+- **HDR sources** (common: both 4K test videos in QA were HDR10). ProRes,
+  DNxHR HQX and 10-bit H.265 can keep HDR, with its colour metadata carried
+  over. 8-bit H.264 can't: without tone mapping to SDR the picture comes out
+  washed out. Proposed: tone map to SDR for H.264 (and for 8-bit
+  ProRes/DNxHR choices), and say so on the row ("HDR → SDR").
+  Tone mapping in ffmpeg needs the `zscale` filter, so the Phase 2 build adds
+  zimg (WTFPL licence, compatible with an LGPL build). Add HDR clips to
+  `make test-media`.
 - **Converting:** a second progress bar on the row ("Converting to ProRes
   422…") from ffmpeg `-progress pipe:1` against the duration. Cancelling stops
   ffmpeg and removes the partial file. Write to a temporary name, rename when
