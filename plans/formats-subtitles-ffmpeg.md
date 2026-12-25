@@ -21,14 +21,34 @@ Update this section whenever a phase moves.
 - **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1 and 3. See
   [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
   that work. Phases 1 and 3 follow as updates to the released app.
-- **QA, 2026-12-25: partly done, all passing so far.** Steps 6 (files) and 7
-  (command line) are checked; results are under "QA findings" below. Steps 1–5
-  (details line wording, the per-row menu, quit and resume) await the
-  checklist's copied results. The details/.srt work is still uncommitted.
+- **QA, 2026-12-25: done (steps 1–7), everything passes.** One bug found: the
+  app's log is missing yt-dlp's normal output (see "QA findings"). Step 8
+  (optional subtitle data) not done. The details/.srt work is still
+  uncommitted.
+- **Now:** the rest of Phase 0: fix the log bug, build the log file and the
+  clearer details line, commit.
 
 ## QA findings (2026-12-25)
 
-From `qa/details-and-srt.html` steps 6 and 7, with yt-dlp 2026.12.12.
+From `qa/details-and-srt.html` steps 1–7, with yt-dlp 2026.12.12.
+
+- **Bug: the app's log is nearly empty.** Copy Log showed only warnings and
+  errors: no extraction lines, no "Downloading subtitles", no merge. The cause
+  is `--print after_move:…`, which yt-dlp treats as implying `--quiet`. Checked
+  offline with a local file: adding `--no-quiet` restores the normal output and
+  the `[vdl-file]` line still prints. Fix in `YtDlpArguments.appArguments`.
+  `--no-quiet` takes no value, so `appOnlyFlags` (and the parity tests'
+  `normalized`) need to tell valueless flags apart. Must be fixed before the
+  log file is worth having.
+- **Details line wording** (step 1a): "TED · 19:18 · up to 1080p · English
+  subtitles · ~128.1 MB" for a 1080p talk. Transcript mode showed "automatic
+  captions" and no size (3a), as designed.
+- **Queue behaviour** (steps 2, 4, 5):
+  - links waited their turn;
+  - the age-gated video stopped at "Needs a login", and Retry with Brave
+    downloaded it;
+  - the quality menu listed real heights with sizes;
+  - quitting mid-download resumed on relaunch.
 
 - **Files are as expected.**
   - Editing-friendly gave H.264 + AAC; best gave AV1 or VP9 + Opus.
