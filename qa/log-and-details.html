@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA: Log files and the details line</title>
+<style>
+  /* One reading column; each check is a bordered step with an "Expect" line and a notes box. */
+  :root {
+    --bg:#f8f8f6; --fg:#1c1d1f; --muted:#696b70; --line:#dcdcd6; --accent:#1f6a73; --code:#ecece7; --warn:#9a5b00;
+    --font: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, Menlo, "SF Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#17181a; --fg:#ebebec; --muted:#9b9da2; --line:#34353a; --accent:#6cc4cc; --code:#25262a; --warn:#e3a54a; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg:#17181a; --fg:#ebebec; --muted:#9b9da2; --line:#34353a; --accent:#6cc4cc; --code:#25262a; --warn:#e3a54a; color-scheme: dark; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 var(--font); max-width:48rem; margin:0 auto;
+         padding-block:2rem 4rem; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size:1.4rem; margin:0 0 .2rem; text-wrap:balance; }
+  h2 { font-size:1.05rem; margin-top:2.2rem; border-bottom:1px solid var(--line); padding-bottom:.3rem; text-wrap:balance; }
+  p, li { max-width:65ch; }
+  a { color:var(--accent); }
+  .meta { color:var(--muted); font-size:.9rem; margin:0; }
+  .progress { color:var(--muted); font-size:.9rem; font-variant-numeric:tabular-nums; }
+  code { background:var(--code); padding:.1em .35em; border-radius:4px; font:.86em var(--mono); overflow-wrap:anywhere; }
+  pre { background:var(--code); padding:.7rem .9rem; border-radius:6px; overflow-x:auto; font:.84em/1.45 var(--mono); }
+  pre code { background:none; padding:0; overflow-wrap:normal; }
+  table { border-collapse:collapse; font-size:.92rem; }
+  td, th { text-align:left; padding:.25rem .8rem .25rem 0; vertical-align:top; border-bottom:1px solid var(--line); }
+  .tablewrap { overflow-x:auto; }
+  ol.steps { list-style:none; padding:0; margin:0; display:grid; gap:.6rem; }
+  ol.steps > li { border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; display:grid; gap:.35rem; min-width:0; max-width:none; }
+  ol.steps > li > label { display:flex; gap:.6rem; align-items:baseline; font-weight:600; cursor:pointer; }
+  ol.steps > li > label .num { color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; min-width:2.2em; }
+  ol.steps > li.done { opacity:.6; }
+  ol.steps > li.done:focus-within { opacity:1; }
+  .expect::before { content:"Expect: "; color:var(--accent); font-weight:600; }
+  .note { color:var(--warn); }
+  input[type=checkbox] { accent-color:var(--accent); width:1rem; height:1rem; flex:none; transform:translateY(2px); }
+  textarea, input[type=text] { width:100%; box-sizing:border-box; background:var(--bg); color:var(--fg); border:1px solid var(--line);
+    border-radius:6px; padding:.45rem .55rem; font:inherit; font-size:.92rem; }
+  textarea { min-height:2.6rem; resize:vertical; }
+  textarea::placeholder, input::placeholder { color:var(--muted); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:1rem; }
+  button { font:inherit; font-size:.92rem; padding:.4rem .9rem; border-radius:6px; border:1px solid var(--line); background:var(--code); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
+  #status { color:var(--muted); font-size:.9rem; }
+  #report { margin-top:.8rem; min-height:10rem; font:.84em/1.45 var(--mono); }
+</style>
+</head>
+<body>
+
+<h1>QA: Log files and the details line</h1>
+<p class="meta">End of Phase 0 of <a href="../plans/formats-subtitles-ffmpeg.md">plans/formats-subtitles-ffmpeg.md</a> ·
+  build under test: commit <code>e5f3abe</code> · written 2026-12-25 ·
+  ticks and notes are saved in this browser only</p>
+<p class="progress" id="progress"></p>
+
+<p>What's being tested, three changes found or asked for in the last QA round:</p>
+<ul>
+  <li><strong>The log is complete.</strong> The app asks yt-dlp to report the saved file's path (<code>--print</code>), which made yt-dlp
+    quiet: Copy Log showed only warnings and errors. It now passes <code>--no-quiet</code>.</li>
+  <li><strong>A log file per download</strong>, in <code>sandbox/logs/</code> when run with <code>make app</code>
+    (<code>~/Library/Logs/VDL/</code> otherwise), named by date, time and video ID. It starts with the exact yt-dlp command
+    (any Vimeo password hidden) and ends with the outcome. Right-click a row for <strong>Show Log File</strong>. Logs older than 30 days are deleted.</li>
+  <li><strong>The details line says what will download</strong> when that's less than the best on offer: "up to 2160p · 1080p in H.264"
+    when Editing-friendly holds a 4K video to YouTube's H.264, "up to 1080p · 720p" under a quality cap. Editing-friendly on a video with
+    no H.264 at all shows an orange "no H.264: gets AV1" (or VP9).</li>
+</ul>
+
+<h2>Links used</h2>
+<div class="tablewrap"><table>
+  <tr><th>Flying Car</th><td><code>https://www.youtube.com/watch?v=QtqM8g6kbTo</code> (2160p HDR; its H.264 stops at 1080p)</td></tr>
+  <tr><th>Sleep</th><td><code>https://www.youtube.com/watch?v=5MuIMqhT8DM</code> (1080p, English subtitles; last round's X)</td></tr>
+  <tr><th>Giornata nera</th><td><code>https://www.youtube.com/watch?v=1Nn9Mgh1Iyw</code> (age-gated)</td></tr>
+</table></div>
+
+<h2>Setup</h2>
+<ol class="steps" data-section="Setup">
+  <li data-id="setup-1"><label><input type="checkbox"><span class="num">S1</span> Launch and clear</label>
+    <div>Run <code>make app</code>. Click <strong>Clear Finished</strong>; remove any other old rows.</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="setup-2"><label><input type="checkbox"><span class="num">S2</span> Settings</label>
+    <div>Download: <strong>Video</strong>. Quality: <strong>Best</strong>. Editing-friendly: <strong>on</strong>. Keep subtitles as .srt: <strong>off</strong>. Logins: <strong>None</strong>.</div>
+    <div>Save to: a new folder, <code>sandbox/downloads/logs-qa</code> (New Folder in the panel). Last round's files are still in
+      <code>editable/</code>, and yt-dlp would skip them as already downloaded.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>1. The details line</h2>
+<ol class="steps" data-section="1. Details line">
+  <li data-id="1a"><label><input type="checkbox"><span class="num">1a</span> A 4K video, Editing-friendly</label>
+    <div>Add Flying Car. It starts downloading straight away; that's fine, the details line stays.</div>
+    <div class="expect">"TED · … · up to 2160p · 1080p in H.264 · ~size". The size is close to last round's estimate (~142 MB).</div>
+    <textarea placeholder="Details line, word for word"></textarea></li>
+  <li data-id="1b"><label><input type="checkbox"><span class="num">1b</span> A 1080p video holds nothing back</label>
+    <div>While Flying Car downloads, add Sleep. It waits its turn.</div>
+    <div class="expect">"… · up to 1080p · English subtitles · ~size", with no second height.</div>
+    <textarea placeholder="Details line, word for word"></textarea></li>
+  <li data-id="1c"><label><input type="checkbox"><span class="num">1c</span> A quality cap, from the row's menu</label>
+    <div>In Sleep's row, open the options menu (the "Video · best · editable" text) and choose Quality <strong>720p</strong>.
+      Then turn <strong>Editing-friendly</strong> off in the same menu.</div>
+    <div class="expect">At 720p: "up to 1080p · 720p in H.264 · ~size". Editing-friendly off: "up to 1080p · 720p · ~size", the size changing a little.</div>
+    <div class="note">Then right-click Sleep and <strong>Remove from List</strong>; it doesn't need to download.</div>
+    <textarea placeholder="Both details lines"></textarea></li>
+</ol>
+
+<h2>2. Log files</h2>
+<ol class="steps" data-section="2. Log files">
+  <li data-id="2a"><label><input type="checkbox"><span class="num">2a</span> Show Log File</label>
+    <div>When Flying Car finishes, right-click it and choose <strong>Show Log File</strong>.</div>
+    <div class="expect">Finder opens <code>sandbox/logs/</code> with <code>2026…-QtqM8g6kbTo.log</code> selected (date and time when it started).</div>
+    <textarea placeholder="File name"></textarea></li>
+  <li data-id="2b"><label><input type="checkbox"><span class="num">2b</span> The file's contents</label>
+    <div>Open it (Quick Look with Space is enough).</div>
+    <div class="expect">In order: "# VDL" with the date and time, "— " and the link, "— trying player client default,mweb", a "$ …/yt-dlp …"
+      line ending in <code>--no-quiet 'https://…QtqM8g6kbTo'</code>, then yt-dlp's normal lines (<code>[youtube]</code> extraction,
+      <code>[info] … Downloading 1 format(s)</code>, <code>[download] Destination</code>, <code>[Merger]</code>), and last "— saved …mp4".
+      No wall of progress percentages.</div>
+    <textarea placeholder="Anything missing or surprising; paste odd lines"></textarea></li>
+  <li data-id="2c"><label><input type="checkbox"><span class="num">2c</span> Copy Log matches</label>
+    <div>Right-click Flying Car, <strong>Copy Log</strong>, and paste it somewhere.</div>
+    <div class="expect">The same lines as the file (this was the bug: last round it held only warnings).</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="2d"><label><input type="checkbox"><span class="num">2d</span> A failed download's log</label>
+    <div>Add Giornata nera with Logins still None. When it says "Needs a login", <strong>Show Log File</strong>.</div>
+    <div class="expect">The file's last line is "— needs a login: ERROR: [youtube] 1Nn9Mgh1Iyw: Sign in to confirm your age…".</div>
+    <textarea placeholder="Last line"></textarea></li>
+  <li data-id="2e"><label><input type="checkbox"><span class="num">2e</span> A retry gets its own file</label>
+    <div>Click <strong>Retry with…</strong> Brave. When it's done, <strong>Show Log File</strong> again.</div>
+    <div class="expect">A second <code>…-1Nn9Mgh1Iyw.log</code> with a later time, whose <code>$</code> line includes <code>--cookies-from-browser brave</code>
+      and ends "— saved …mp4". The first file is still there.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>3. Optional: the normal log folder</h2>
+<ol class="steps" data-section="3. Optional: normal folder">
+  <li data-id="3a"><label><input type="checkbox"><span class="num">3a</span> Outside <code>make app</code></label>
+    <div>Quit the app and start it with <code>swift run VDLApp</code> instead. Add any short video and let it finish.</div>
+    <div class="expect">Show Log File opens <code>~/Library/Logs/VDL/</code>, not <code>sandbox/logs/</code>.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>Send the results</h2>
+<p>Copies every check's state and notes as text, ready to paste into the conversation.</p>
+<div class="actions">
+  <button class="primary" id="copy" type="button">Copy results</button>
+  <button id="clear" type="button">Clear all ticks and notes</button>
+  <span id="status" role="status"></span>
+</div>
+<textarea id="report" hidden readonly aria-label="Results"></textarea>
+
+<script>
+(function () {
+  const KEY = "vdl-qa:log-and-details";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
+
+  const steps = Array.from(document.querySelectorAll("ol.steps > li"));
+
+  function progress() {
+    const done = steps.filter(li => li.querySelector("input[type=checkbox]").checked).length;
+    document.getElementById("progress").textContent = done + " of " + steps.length + " checks done";
+  }
+
+  steps.forEach(li => {
+    const id = li.dataset.id, box = li.querySelector("input[type=checkbox]"), notes = li.querySelector("textarea");
+    const s = saved[id] || {};
+    box.checked = !!s.done; notes.value = s.notes || "";
+    li.classList.toggle("done", box.checked);
+    box.addEventListener("change", () => {
+      saved[id] = Object.assign(saved[id] || {}, { done: box.checked });
+      li.classList.toggle("done", box.checked); store(); progress();
+    });
+    notes.addEventListener("input", () => { saved[id] = Object.assign(saved[id] || {}, { notes: notes.value }); store(); });
+  });
+  progress();
+
+  function report() {
+    const lines = ["QA: Log files and the details line (qa/log-and-details.html), " + new Date().toISOString().slice(0, 10)];
+    let section = "";
+    steps.forEach(li => {
+      const sec = li.parentElement.dataset.section;
+      if (sec !== section) { section = sec; lines.push("", "## " + sec); }
+      const title = li.querySelector("label").textContent.replace(/\s+/g, " ").trim();
+      const notes = li.querySelector("textarea").value.trim();
+      lines.push("- [" + (li.querySelector("input").checked ? "x" : " ") + "] " + title);
+      if (notes) notes.split("\n").forEach(n => lines.push("    " + n));
+    });
+    return lines.join("\n");
+  }
+
+  const status = document.getElementById("status"), out = document.getElementById("report");
+  document.getElementById("copy").addEventListener("click", () => {
+    const text = report();
+    out.value = text;
+    const fallback = () => { out.hidden = false; out.focus(); out.select(); status.textContent = "Couldn't copy automatically. The results are selected below: press ⌘C."; };
+    try {
+      navigator.clipboard.writeText(text).then(() => { out.hidden = true; status.textContent = "Copied. Paste it into the conversation."; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  let armed = false;
+  const clearBtn = document.getElementById("clear");
+  clearBtn.addEventListener("click", () => {
+    if (!armed) { armed = true; clearBtn.textContent = "Click again to clear everything"; setTimeout(() => { armed = false; clearBtn.textContent = "Clear all ticks and notes"; }, 4000); return; }
+    saved = {}; store();
+    steps.forEach(li => { li.querySelector("input").checked = false; li.querySelector("textarea").value = ""; li.classList.remove("done"); });
+    armed = false; clearBtn.textContent = "Clear all ticks and notes"; status.textContent = "Cleared."; progress();
+  });
+})();
+</script>
+</body>
+</html>

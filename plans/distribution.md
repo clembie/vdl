@@ -12,10 +12,10 @@ Update this section whenever work moves.
 - **Decided 2026-12-16:** how each tool gets updated (see Decisions). yt-dlp
   and deno update themselves; ffmpeg updates only with the app; the app
   updates through Sparkle.
-- **Not started.** Waiting on Phase 0 of
-  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (QA of the
-  details and .srt build, the log file, the clearer details line, commit) and on
-  the open questions below.
+- **Not started.** Waiting on the last of Phase 0 of
+  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (its code is
+  committed in `e5f3abe`; only [`qa/log-and-details.html`](../qa/log-and-details.html)
+  is left) and on the open questions below.
 - **Already in place:**
   - a valid "Developer ID Application" certificate in this Mac's keychain
     (checked 2026-12-16);

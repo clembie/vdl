@@ -10,23 +10,19 @@ inside the app.
 Update this section whenever a phase moves.
 
 - **Committed:** CLI batch downloads (`fca1832`), the Swift core with parity
-  tests (`19e14e8`), the SwiftUI app with its saved queue (`b74af9e`).
-- **Built but not committed:** video details on add (`yt-dlp -J`: thumbnail,
-  title, channel, length, heights, subtitles, size estimate) and the `.srt`
-  option (`vdl -s`, "Keep subtitles as .srt"). `make test` passes (59 bash, 41
-  Swift tests).
-- **Now:** Phase 0. Run [`qa/details-and-srt.html`](../qa/details-and-srt.html)
-  against that uncommitted build, then build the log file and the clearer
-  details line, then commit.
-- **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1 and 3. See
-  [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
-  that work. Phases 1 and 3 follow as updates to the released app.
-- **QA, 2026-12-25: done (steps 1–7), everything passes.** One bug found: the
-  app's log is missing yt-dlp's normal output (see "QA findings"). Step 8
-  (optional subtitle data) not done. The details/.srt work is still
-  uncommitted.
-- **Now:** the rest of Phase 0: fix the log bug, build the log file and the
-  clearer details line, commit.
+  tests (`19e14e8`), the SwiftUI app with its saved queue (`b74af9e`), and
+  Phase 0's code (`e5f3abe`, 2026-12-25): video details on add, the `.srt`
+  option, the log bug fix (`--no-quiet`), a log file per download, and the
+  clearer details line. `make test` passes (59 bash, 49 Swift tests).
+- **QA, 2026-12-25:** [`qa/details-and-srt.html`](../qa/details-and-srt.html)
+  steps 1–7 done, all pass; step 8 (optional subtitle data) not done. Its one
+  bug, the near-empty log, is fixed in `e5f3abe`.
+- **Now:** user runs [`qa/log-and-details.html`](../qa/log-and-details.html)
+  against `e5f3abe` (the log file, Copy Log, and the details line). That
+  closes Phase 0.
+- **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1
+  and 3. See [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is
+  part of that work. Phases 1 and 3 follow as updates to the released app.
 
 ## QA findings (2026-12-25)
 
@@ -171,6 +167,20 @@ prompt, Vimeo password field, managing yt-dlp, signed .app) stay in `TODO.md`.
    what's offered: "up to 2160p · 1080p in H.264" when Editing-friendly caps it.
 4. Fix whatever QA turns up, then commit the details/.srt work, the log file
    and the details line.
+
+Steps 1–4 done 2026-12-25 (`e5f3abe`). As built:
+
+- The log file starts with the yt-dlp command as a shell line (any
+  `--video-password` value shown as `'<hidden>'`) and ends with "— saved …",
+  "— failed: …", "— needs a login: …" or "— cancelled". Progress lines aren't
+  logged. A retry is a new file. Files older than 30 days are deleted at launch.
+  The video ID comes from the details, or from the link (YouTube, Vimeo)
+  because the first download starts before the details arrive.
+- The details line comes from `VideoInfo.summary(for:)`, using
+  `VideoInfo.pick(_:)`, which walks the format selector's branches in order. A
+  second height appears only when the pick is below the best on offer.
+  Editing-friendly with no H.264 at all warns "no H.264: gets AV1" (or VP9).
+- Remaining: [`qa/log-and-details.html`](../qa/log-and-details.html).
 
 ### Phase 1: subtitle languages
 
