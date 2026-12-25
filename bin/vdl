@@ -14,6 +14,7 @@ URLS=()
 BATCH=0
 MARK=1
 COOKIES=""
+SRT=0
 # Where each URL came from, index-aligned with URLS: the batch file and line
 # number, or "" for URLs given on the command line or via stdin.
 SRC_FILE=()
@@ -47,6 +48,10 @@ Options:
                          needed for private, members-only, or age-gated videos
   -p, --playlist     download the whole playlist, not just the one video
   -w, --password PW  password for a password-protected video (Vimeo)
+  -s, --srt          with video: also keep the English subtitles as an .srt
+                     file next to it (they're embedded in the mp4 either way).
+                     Only subtitles the uploader provided; for YouTube's
+                     automatic captions use -t.
       --no-mark      don't comment out finished URLs in -b files
   -h, --help         this text
 
@@ -106,6 +111,7 @@ while [[ $# -gt 0 ]]; do
     -c|--cookies)    COOKIES="$2"; EXTRA+=(--cookies-from-browser "$2"); shift 2 ;;
     -p|--playlist)   EXTRA+=(--yes-playlist); shift ;;
     -w|--password)   VPASS="$2"; EXTRA+=(--video-password "$2"); shift 2 ;;
+    -s|--srt)        SRT=1; shift ;;
     -b|--batch)      BATCH=1; read_batch "$2"; shift 2 ;;
     --no-mark)       MARK=0; shift ;;
     -h|--help)       usage; exit 0 ;;
@@ -192,6 +198,9 @@ case "$MODE" in
   video)
     ARGS=(-f "$FMT" --merge-output-format mp4
           --embed-metadata --embed-subs --sub-langs "en,en-orig")
+    # --embed-subs deletes the subtitle file once it's in the mp4, unless
+    # --write-subs was asked for explicitly.
+    if [[ $SRT -eq 1 ]]; then ARGS+=(--write-subs --convert-subs srt); fi
     ;;
 esac
 

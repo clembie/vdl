@@ -5,8 +5,9 @@ import Foundation
 /// client can fix.
 public struct Downloader: Sendable {
     public enum Event: Sendable {
-        /// Starting an attempt; client is nil for non-YouTube sites.
-        case attempt(client: String?)
+        /// Starting an attempt; client is nil for non-YouTube sites. `command`
+        /// is the yt-dlp call, for the log, with any password hidden.
+        case attempt(client: String?, command: String)
         /// The attempt with this client failed with a player-client error; the next one follows.
         case retrying(failedClient: String)
         case progress(DownloadProgress)
@@ -19,6 +20,8 @@ public struct Downloader: Sendable {
         public var files: [URL]
         /// Plain-text transcripts (transcript mode); the .srt sits next to each.
         public var transcripts: [URL]
+        /// .srt files kept next to the video (saveSRT).
+        public var subtitles: [URL] = []
     }
 
     public var ytDlp: URL
@@ -60,9 +63,9 @@ public struct Downloader: Sendable {
         var lastStderr = ""
         for (i, client) in clients.enumerated() {
             try Task.checkCancellation()
-            onEvent(.attempt(client: client))
             let args = YtDlpArguments.build(url: url, options: options, directory: stage ?? directory,
                                             client: client, ffmpegDirectory: ffmpegDirectory)
+            onEvent(.attempt(client: client, command: Self.command(ytDlp, args)))
             let result = try await YtDlpProcess(executable: ytDlp, environment: environment).run(args) { stream, line in
                 if stream == .stdout, let p = DownloadProgress(line: line) {
                     onEvent(.progress(p))
@@ -74,15 +77,62 @@ public struct Downloader: Sendable {
             }
             if result.status == 0 {
                 let transcripts = try stage.map { try Transcript.finish(stage: $0, into: directory) } ?? []
-                return Result(files: files.values, transcripts: transcripts)
+                let subtitles = options.saveSRT && options.mode == .video ? Self.subtitles(next: files.values) : []
+                return Result(files: files.values, transcripts: transcripts, subtitles: subtitles)
             }
             lastStderr = result.stderr
             guard let client, i < clients.count - 1, Sites.isPlayerClientError(result.stderr) else { break }
             onEvent(.retrying(failedClient: client))
         }
 
-        let message = Sites.errorSummary(lastStderr)
-        throw Sites.isLoginError(lastStderr) ? VDLError.needsLogin(message) : VDLError.failed(message)
+        throw Self.error(from: lastStderr)
+    }
+
+    /// The link's details from `yt-dlp -J`, without downloading anything.
+    /// Throws VDLError.needsLogin, VDLError.failed, or CancellationError.
+    public func info(_ url: String, options: DownloadOptions) async throws -> VideoInfo {
+        let url = options.videoPassword?.isEmpty == false ? Sites.vimeoPlayerURL(url) : url
+        let json = LockedArray<String>()
+        let result = try await YtDlpProcess(executable: ytDlp, environment: environment)
+            .run(YtDlpArguments.info(url: url, options: options)) { stream, line in
+                if stream == .stdout { json.append(line) }
+            }
+        guard result.status == 0 else { throw Self.error(from: result.stderr) }
+        do {
+            return try VideoInfo(json: Data(json.values.joined(separator: "\n").utf8))
+        } catch {
+            throw VDLError.failed("yt-dlp's details for this link couldn't be read.")
+        }
+    }
+
+    /// The call as a shell line, with the --video-password value hidden.
+    static func command(_ tool: URL, _ args: [String]) -> String {
+        var out = [tool.path], hide = false
+        for arg in args {
+            out.append(hide ? "'<hidden>'" : shellQuoted(arg))
+            hide = arg == "--video-password"
+        }
+        return out.joined(separator: " ")
+    }
+
+    static func shellQuoted(_ s: String) -> String {
+        guard s.isEmpty || s.contains(where: { !($0.isLetter || $0.isNumber || "-_./=:,@+".contains($0)) }) else { return s }
+        return "'" + s.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+    }
+
+    static func error(from stderr: String) -> VDLError {
+        let message = Sites.errorSummary(stderr)
+        return Sites.isLoginError(stderr) ? .needsLogin(message) : .failed(message)
+    }
+
+    /// "Title [id].en.srt" next to "Title [id].mp4".
+    static func subtitles(next files: [URL]) -> [URL] {
+        files.flatMap { file -> [URL] in
+            let stem = file.deletingPathExtension().lastPathComponent + "."
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: file.deletingLastPathComponent().path)) ?? []
+            return names.filter { $0.hasPrefix(stem) && $0.hasSuffix(".srt") }.sorted()
+                .map { file.deletingLastPathComponent().appendingPathComponent($0) }
+        }
     }
 }
 

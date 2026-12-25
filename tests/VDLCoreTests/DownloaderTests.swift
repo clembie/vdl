@@ -23,9 +23,22 @@ struct DownloaderTests {
         #expect(progress.first == DownloadProgress(status: "downloading", downloadedBytes: 500, totalBytes: 1000,
                                                    speed: 250.5, eta: 2, formatID: "137", title: "Stub|Title"))
         #expect(progress.first?.fraction == 0.5)
-        let attempts = log.events.compactMap { if case .attempt(let c) = $0 { c } else { nil } }
+        let attempts = log.events.compactMap { if case .attempt(let c, _) = $0 { c } else { nil } }
         #expect(attempts == ["default,mweb", "mweb"])
         #expect(log.events.contains { if case .retrying("default,mweb") = $0 { true } else { false } })
+    }
+
+    /// --print implies --quiet in yt-dlp; without --no-quiet the log would hold
+    /// only warnings and errors (QA, 2026-12-25).
+    @Test func theLogKeepsYtDlpsNormalOutput() async throws {
+        let stub = try Stub(), log = EventLog()
+        _ = try await stub.downloader().download(YT, options: DownloadOptions(), to: stub.out, onEvent: { log.record($0) })
+        let lines = log.events.compactMap { if case .output(_, let line) = $0 { line } else { nil } }
+        #expect(lines.contains { $0.hasPrefix("[info] ") })
+        let call = try #require(stub.calls().first)
+        #expect(call.contains("--no-quiet"))
+        // The parity tests drop it without swallowing the next argument (the URL).
+        #expect(normalized(call) == normalized(call.filter { $0 != "--no-quiet" }))
     }
 
     @Test func ageGateThrowsNeedsLogin() async throws {
@@ -76,5 +89,43 @@ struct DownloaderTests {
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(Date().timeIntervalSince(start) < 5)
+    }
+
+    @Test func srtIsKeptNextToTheVideo() async throws {
+        let stub = try Stub()
+        let result = try await stub.downloader(["STUB_SUBS": "1"])
+            .download(YT, options: DownloadOptions(saveSRT: true), to: stub.out)
+        #expect(result.subtitles == [stub.out.appendingPathComponent("Title [id1].en.srt")])
+    }
+
+    @Test func srtIsOnlyReportedWhenAskedFor() async throws {
+        let stub = try Stub()
+        let result = try await stub.downloader(["STUB_SUBS": "1"]).download(YT, options: DownloadOptions(), to: stub.out)
+        #expect(result.subtitles.isEmpty)
+    }
+
+    @Test func infoReadsTheDetails() async throws {
+        let stub = try Stub()
+        let info = try await stub.downloader().info(YT, options: DownloadOptions(cookiesFromBrowser: "brave"))
+        #expect(info.title == "A Stub Video About Nothing")
+        #expect(info.heights.first == 1080)
+        #expect(stub.calls(info: true) == [["-J", "--flat-playlist", "--no-playlist", "--cookies-from-browser", "brave", YT]])
+        #expect(stub.calls().isEmpty)
+    }
+
+    @Test func infoUsesTheVimeoPlayerURLWithAPassword() async throws {
+        let stub = try Stub()
+        _ = try await stub.downloader().info(VM, options: DownloadOptions(videoPassword: "pw"))
+        #expect(stub.calls(info: true).first?.suffix(3) == ["--video-password", "pw", "https://player.vimeo.com/video/987654321"])
+    }
+
+    @Test func infoClassifiesErrors() async throws {
+        let stub = try Stub()
+        await #expect(throws: VDLError.needsLogin(SitesTests.ageGate)) {
+            try await stub.downloader(["STUB_INFO_ERR": SitesTests.ageGate]).info(YT, options: DownloadOptions())
+        }
+        await #expect(throws: VDLError.failed("ERROR: [vimeo] 1: Video does not exist")) {
+            try await stub.downloader(["STUB_INFO_ERR": "ERROR: [vimeo] 1: Video does not exist"]).info(VM, options: DownloadOptions())
+        }
     }
 }

@@ -13,8 +13,10 @@ public enum YtDlpArguments {
         + "%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s|%(progress.eta)s|%(info.format_id)s|"
         + "%(info.title)s"
 
-    /// Flags the app adds that bin/vdl doesn't, each taking one value.
-    public static let appOnlyFlags: Set<String> = ["--progress-template", "--print", "--ffmpeg-location"]
+    /// Flags the app adds that bin/vdl doesn't, with how many values each takes.
+    public static let appOnlyFlags: [String: Int] = [
+        "--progress-template": 1, "--print": 1, "--no-quiet": 0, "--ffmpeg-location": 1,
+    ]
 
     /// Compose the format selector from -f / -q / -e rather than letting the
     /// last flag win. Height filter and codec preference are independent choices.
@@ -40,8 +42,11 @@ public enum YtDlpArguments {
             return ["--skip-download", "--write-subs", "--write-auto-subs",
                     "--sub-langs", "en,en-orig", "--convert-subs", "srt"]
         case .video:
-            return ["-f", formatSelector(o), "--merge-output-format", "mp4",
-                    "--embed-metadata", "--embed-subs", "--sub-langs", "en,en-orig"]
+            let args = ["-f", formatSelector(o), "--merge-output-format", "mp4",
+                        "--embed-metadata", "--embed-subs", "--sub-langs", "en,en-orig"]
+            // --embed-subs deletes the subtitle file once it's in the mp4, unless
+            // --write-subs was asked for explicitly.
+            return o.saveSRT ? args + ["--write-subs", "--convert-subs", "srt"] : args
         }
     }
 
@@ -65,9 +70,22 @@ public enum YtDlpArguments {
         var args = ["--progress-template", progressTemplate]
         // With --skip-download there's no media file to report; transcripts are
         // collected from the staging directory instead.
-        if o.mode != .transcript { args += ["--print", "after_move:\(fileTag)%(filepath)s"] }
+        // --print implies --quiet, which would leave the log with only warnings
+        // and errors; --no-quiet brings yt-dlp's normal output back.
+        if o.mode != .transcript { args += ["--print", "after_move:\(fileTag)%(filepath)s", "--no-quiet"] }
         if let dir = ffmpegDirectory { args += ["--ffmpeg-location", dir.path] }
         return args
+    }
+
+    /// Details for a link without downloading it: one JSON object on stdout.
+    /// --flat-playlist keeps a playlist link to one quick request (entries are
+    /// listed, not resolved). No player client: nothing is downloaded, so the
+    /// 403s that the client order works around don't arise.
+    public static func info(url: String, options o: DownloadOptions) -> [String] {
+        var args = ["-J", "--flat-playlist", "--no-playlist"]
+        if let browser = o.cookiesFromBrowser, !browser.isEmpty { args += ["--cookies-from-browser", browser] }
+        if let password = o.videoPassword, !password.isEmpty { args += ["--video-password", password] }
+        return args + [url]
     }
 
     /// One yt-dlp call for one URL, in bin/vdl's argument order.

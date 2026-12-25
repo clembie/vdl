@@ -87,7 +87,7 @@ struct QueueList: View {
                                     .padding(.horizontal, 12)
                                     .padding(.vertical, 8)
                                     .id(item.id)
-                                Divider().padding(.leading, 40)
+                                Divider().padding(.leading, 118)  // under the text, past the thumbnail
                             }
                         }
                     }
@@ -108,16 +108,14 @@ struct ItemRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: item.options.mode.symbol)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-                .padding(.top, 2)
+            Thumbnail(item: item)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title ?? displayURL)
+                Text(item.displayTitle ?? displayURL)
                     .lineLimit(1)
                     .truncationMode(.middle)
+                details
                 HStack(spacing: 6) {
-                    if item.title != nil {
+                    if item.displayTitle != nil {
                         Text(displayURL).lineLimit(1).truncationMode(.middle)
                         Text("·")
                     }
@@ -142,6 +140,32 @@ struct ItemRow: View {
         item.url.replacing(/^https?:\/\/(www\.)?/, with: "")
     }
 
+    /// "Stub Channel · 12:34 · up to 1080p · English subtitles · ~82 MB", or
+    /// where the details are at.
+    @ViewBuilder private var details: some View {
+        Group {
+            if let info = item.info {
+                let (text, warnings) = info.summary(for: item.options)
+                HStack(spacing: 6) {
+                    if !text.isEmpty { Text(text) }
+                    if !warnings.isEmpty {
+                        if !text.isEmpty { Text("·") }
+                        Text(warnings.joined(separator: " · ")).foregroundStyle(.orange)
+                    }
+                }
+            } else if item.isFetchingInfo {
+                Text("Getting details…")
+            } else if case .needsLogin(let message) = item.infoError {
+                Text("Details need a login").help(message)
+            } else if let error = item.infoError {
+                Text("No details: \(error.localizedDescription)").lineLimit(1).help(error.localizedDescription)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+    }
+
     @ViewBuilder private var status: some View {
         switch item.state {
         case .queued:
@@ -159,7 +183,7 @@ struct ItemRow: View {
                     .monospacedDigit()
             }
         case .done:
-            Text(item.output.map { "Saved \($0.lastPathComponent)" } ?? "Done")
+            Text(doneText)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -178,6 +202,14 @@ struct ItemRow: View {
         case .cancelled:
             Text("Cancelled").font(.caption).foregroundStyle(.secondary)
         }
+    }
+
+    private var doneText: String {
+        var text = item.output.map { "Saved \($0.lastPathComponent)" } ?? "Done"
+        if item.options.saveSRT, item.options.mode == .video {
+            text += item.subtitles.isEmpty ? " · no English subtitles to save" : " and its .srt"
+        }
+        return text
     }
 
     private var loginHint: String {
@@ -258,7 +290,8 @@ struct ItemRow: View {
     }
 
     private func revealOutput() {
-        if let url = item.output { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+        let files = item.files + item.subtitles + item.transcripts
+        if !files.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(files) }
     }
 
     @ViewBuilder private var menu: some View {
@@ -271,6 +304,9 @@ struct ItemRow: View {
         }
         Button("Copy Log") { copy(item.log.joined(separator: "\n")) }
             .disabled(item.log.isEmpty)
+        if let file = item.logFile, FileManager.default.fileExists(atPath: file.path) {
+            Button("Show Log File") { NSWorkspace.shared.activateFileViewerSelecting([file]) }
+        }
         if item.output != nil {
             Button("Show in Finder") { revealOutput() }
         }
@@ -301,11 +337,13 @@ struct OptionsMenu: View {
             }
             if item.options.mode == .video {
                 Picker("Quality", selection: Binding(
-                    get: { Quality(rawValue: item.options.maxHeight ?? 0) ?? .best },
-                    set: { item.options.maxHeight = $0.maxHeight })) {
-                    ForEach(Quality.allCases) { Text($0.displayName).tag($0) }
+                    get: { item.options.maxHeight ?? 0 },
+                    set: { item.options.maxHeight = $0 == 0 ? nil : $0 })) {
+                    Text(label("Best", height: item.info?.heights.first, cap: nil)).tag(0)
+                    ForEach(heights, id: \.self) { Text(label("\($0)p", height: nil, cap: $0)).tag($0) }
                 }
                 Toggle("Editing-friendly (H.264/AAC)", isOn: binding(\.editable))
+                Toggle("Keep subtitles as .srt", isOn: binding(\.saveSRT))
             }
         } label: {
             // The borderless style ignores the row's caption font unless it's set here.
@@ -313,6 +351,24 @@ struct OptionsMenu: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+    }
+
+    /// The heights this video has (below its best), or the usual list before
+    /// the details arrive. The current cap is always included.
+    private var heights: [Int] {
+        var list = item.info.map { Array($0.heights.dropFirst().filter { $0 >= 240 }) }
+            ?? Quality.allCases.compactMap(\.maxHeight)
+        if let cap = item.options.maxHeight, !list.contains(cap) { list.append(cap) }
+        return list.sorted(by: >)
+    }
+
+    /// "720p  ~60 MB", "Best (1080p)  ~82 MB"
+    private func label(_ name: String, height: Int?, cap: Int?) -> String {
+        var text = height.map { "\(name) (\($0)p)" } ?? name
+        var o = item.options
+        o.maxHeight = cap
+        if let size = item.info?.estimatedSize(o) { text += "  ~" + VideoInfo.sizeText(size) }
+        return text
     }
 
     private func binding<T>(_ path: WritableKeyPath<DownloadOptions, T>) -> Binding<T> {
@@ -344,6 +400,8 @@ struct SettingsPanel: View {
                 .fixedSize()
                 Toggle("Editing-friendly (H.264/AAC)", isOn: $model.editable)
                     .help("Without this, best quality is often AV1 + Opus, which Resolve, Premiere and QuickTime won't import.")
+                Toggle("Keep subtitles as .srt", isOn: $model.saveSRT)
+                    .help("English subtitles are embedded in the video either way. This also saves them as an .srt next to it, for editors that import subtitle files. Only subtitles the uploader provided; use Transcript for automatic captions.")
             }
             .disabled(model.mode != .video)
             row("Logins") {
@@ -394,5 +452,43 @@ struct SettingsPanel: View {
             HStack(spacing: 8) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// The video's thumbnail once the details arrive; the mode's symbol until then.
+/// Audio and transcript downloads keep the symbol as a badge.
+struct Thumbnail: View {
+    var item: DownloadItem
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 4).fill(.quaternary)
+            if let url = item.info?.thumbnail {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else {
+                        symbol
+                    }
+                }
+            } else {
+                symbol
+            }
+        }
+        .frame(width: 96, height: 54)
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .overlay(alignment: .bottomTrailing) {
+            if item.info?.thumbnail != nil, item.options.mode != .video {
+                Image(systemName: item.options.mode.symbol)
+                    .font(.caption2)
+                    .padding(4)
+                    .background(.regularMaterial, in: Circle())
+                    .padding(3)
+            }
+        }
+    }
+
+    private var symbol: some View {
+        Image(systemName: item.options.mode.symbol).foregroundStyle(.secondary)
     }
 }

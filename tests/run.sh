@@ -79,6 +79,16 @@ check "-t removes its staging dir"              [ -z "$(find "$VDL_OUT" -name '.
 setup; STUB_SUBS=1 STUB_FAIL=1 STUB_ERR="ERROR: gone" "$VDL" -t "$VM" "https://vimeo.com/2" >/dev/null 2>&1
 check "-t batch converts only URLs that worked" [ ! -e "$VDL_OUT/Title [id1].en.txt" -a -f "$VDL_OUT/Title [id2].en.txt" ]
 
+setup; "$VDL" "$YT" >/dev/null 2>&1
+check "video embeds subs without keeping a file" bash -c "! grep -qx -- --write-subs '$STUB_LOG'"
+
+setup; "$VDL" -s "$YT" >/dev/null 2>&1
+check "-s keeps the subtitles as .srt"         [ "$(grep -A2 -x -- --write-subs "$STUB_LOG" | tr '\n' ' ')" = "--write-subs --convert-subs srt " ]
+check "-s still embeds them"                    has '--embed-subs'
+
+setup; "$VDL" -a -s "$YT" >/dev/null 2>&1
+check "-s has no effect with -a"                bash -c "! grep -qx -- --write-subs '$STUB_LOG'"
+
 setup; "$VDL" -a "$YT" >/dev/null 2>&1
 check "-a extracts mp3"                         has 'mp3'
 

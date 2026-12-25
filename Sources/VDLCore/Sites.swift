@@ -39,6 +39,18 @@ public enum Sites {
         stderr.contains(/Sign in to confirm|--cookies-from-browser|Private video|members-only|Join this channel/)
     }
 
+    /// The video's ID from its link, for naming log files before the details
+    /// arrive: YouTube's watch?v=, youtu.be/, shorts/ and live/ forms, and
+    /// Vimeo's numeric IDs. nil for anything else.
+    public static func videoID(from url: String) -> String? {
+        if isYouTube(url), let m = url.firstMatch(of: /[?&]v=([A-Za-z0-9_-]+)/) ?? url.firstMatch(of: /youtu\.be\/([A-Za-z0-9_-]+)/)
+            ?? url.firstMatch(of: /youtube\.com\/(?:shorts|live|embed)\/([A-Za-z0-9_-]+)/) {
+            return String(m.1)
+        }
+        if let m = url.firstMatch(of: /vimeo\.com\/(?:video\/)?([0-9]+)/) { return String(m.1) }
+        return nil
+    }
+
     /// The last "ERROR: ..." line of yt-dlp's stderr, or its last non-empty line.
     public static func errorSummary(_ stderr: String) -> String {
         let lines = stderr.split(whereSeparator: \.isNewline).map(String.init)

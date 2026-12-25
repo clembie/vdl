@@ -21,7 +21,13 @@ public final class DownloadItem: Identifiable {
     public let directory: URL
     public internal(set) var state: State = .queued
 
+    /// The title yt-dlp reported while downloading (see displayTitle).
     public internal(set) var title: String?
+    /// Details from `yt-dlp -J`, fetched when the link is added.
+    public internal(set) var info: VideoInfo?
+    /// Why the details couldn't be fetched (the download may still work).
+    public internal(set) var infoError: VDLError?
+    public internal(set) var isFetchingInfo = false
     public internal(set) var progress: DownloadProgress?
     /// Streams downloaded so far (a video is usually video, then audio).
     public internal(set) var part = 0
@@ -29,10 +35,15 @@ public final class DownloadItem: Identifiable {
     public internal(set) var activity: String?
     public internal(set) var files: [URL] = []
     public internal(set) var transcripts: [URL] = []
+    /// .srt files kept next to the video.
+    public internal(set) var subtitles: [URL] = []
     /// yt-dlp's output for this item, most recent attempt last; capped.
     public internal(set) var log: [String] = []
+    /// The latest run's log on disk, when the queue keeps log files.
+    public internal(set) var logFile: URL?
 
     @ObservationIgnored var task: Task<Downloader.Result, Error>?
+    @ObservationIgnored var logWriter: LogFile?
     @ObservationIgnored private var formatIDs: [String] = []
 
     init(id: UUID = UUID(), url: String, options: DownloadOptions, directory: URL) {
@@ -54,6 +65,11 @@ public final class DownloadItem: Identifiable {
     /// The finished file, or transcript, to show in Finder.
     public var output: URL? { files.first ?? transcripts.first }
 
+    public var displayTitle: String? { title ?? info?.title }
+
+    /// Waiting or running, with no details yet and no failed attempt at them.
+    var needsInfo: Bool { isActive && info == nil && infoError == nil && !isFetchingInfo }
+
     func reset() {
         state = .queued
         progress = nil
@@ -62,11 +78,19 @@ public final class DownloadItem: Identifiable {
         formatIDs = []
     }
 
+    /// Adds a line to the in-app log (capped) and the log file.
+    func record(_ line: String) {
+        log.append(line)
+        if log.count > 500 { log.removeFirst(log.count - 500) }
+        logWriter?.write(line)
+    }
+
     func apply(_ event: Downloader.Event) {
         guard state == .running else { return }  // a late event after cancel or finish
         switch event {
-        case .attempt(let client):
-            log.append(client.map { "— trying player client \($0)" } ?? "— starting")
+        case .attempt(let client, let command):
+            record(client.map { "— trying player client \($0)" } ?? "— starting")
+            record("$ " + command)
         case .retrying(let client):
             activity = "Player client \(client) was refused; trying the next one…"
         case .progress(let p):
@@ -76,8 +100,7 @@ public final class DownloadItem: Identifiable {
             part = formatIDs.count
             activity = p.status == "finished" ? "Finishing…" : nil
         case .output(_, let line):
-            log.append(line)
-            if log.count > 500 { log.removeFirst(log.count - 500) }
+            record(line)
         }
     }
 }
@@ -90,15 +113,30 @@ public final class DownloadQueue {
 
     @ObservationIgnored private let makeDownloader: @MainActor () throws -> Downloader
     @ObservationIgnored private let storeURL: URL?
+    @ObservationIgnored private let logDirectory: URL?
+    @ObservationIgnored private let fetchesInfo: Bool
     @ObservationIgnored private var runner: Task<Void, Never>?
+    @ObservationIgnored private var infoWorkers: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored private var stopped = false
 
+    /// Details are fetched two at a time, separately from the one-at-a-time
+    /// downloads: a -J request takes a few seconds and doesn't download media.
+    static let infoConcurrency = 2
+
+    /// Log files older than this are deleted when the queue starts.
+    static let logRetention: TimeInterval = 30 * 24 * 3600
+
     /// `storeURL`: where the queue is saved between launches (nil: not saved).
+    /// `logDirectory`: where each download's yt-dlp output is written (nil: not written).
+    /// `fetchesInfo`: look up each new link's details (title, thumbnail, sizes).
     /// `makeDownloader` is called per item, so a changed tool setting applies
     /// to the next download.
-    public init(storeURL: URL? = nil,
+    public init(storeURL: URL? = nil, logDirectory: URL? = nil, fetchesInfo: Bool = true,
                 makeDownloader: @escaping @MainActor () throws -> Downloader = { try Downloader.located() }) {
         self.storeURL = storeURL
+        self.logDirectory = logDirectory
+        if let logDirectory { LogFile.prune(logDirectory, olderThan: Self.logRetention) }
+        self.fetchesInfo = fetchesInfo
         self.makeDownloader = makeDownloader
         load()
     }
@@ -113,6 +151,7 @@ public final class DownloadQueue {
         items += new
         save()
         start()
+        fetchInfo()
         return new
     }
 
@@ -131,8 +170,11 @@ public final class DownloadQueue {
         guard item.canRetry else { return }
         if let browser { item.options.cookiesFromBrowser = browser }
         item.reset()
+        // The details may have failed for the same reason (a login) as the download.
+        if item.info == nil { item.infoError = nil }
         save()
         start()
+        fetchInfo()
     }
 
     public func remove(_ item: DownloadItem) {
@@ -154,9 +196,10 @@ public final class DownloadQueue {
         items.filter { $0.state == .running }.forEach { $0.task?.cancel() }
     }
 
-    /// Returns once nothing is queued or running.
+    /// Returns once nothing is queued or running, and no details are being fetched.
     public func waitUntilIdle() async {
         while let runner { await runner.value; if self.runner == nil { break } }
+        while let worker = infoWorkers.values.first { await worker.value }
     }
 
     private func start() {
@@ -169,12 +212,47 @@ public final class DownloadQueue {
         }
     }
 
+    /// Starts workers up to infoConcurrency; each takes the next link without
+    /// details until there are none left.
+    private func fetchInfo() {
+        guard fetchesInfo, !stopped else { return }
+        while infoWorkers.count < Self.infoConcurrency, items.contains(where: \.needsInfo) {
+            let id = UUID()
+            infoWorkers[id] = Task {
+                while !stopped, let item = items.first(where: \.needsInfo) {
+                    await fetchInfo(for: item)
+                }
+                infoWorkers[id] = nil
+            }
+        }
+    }
+
+    private func fetchInfo(for item: DownloadItem) async {
+        item.isFetchingInfo = true
+        defer { item.isFetchingInfo = false }
+        do {
+            let downloader = try makeDownloader()
+            let info = try await Task.detached { [url = item.url, options = item.options] in
+                try await downloader.info(url, options: options)
+            }.value
+            item.info = info
+            save()
+        } catch let error as VDLError {
+            item.infoError = error
+        } catch {
+            item.infoError = .failed(error.localizedDescription)
+        }
+    }
+
     private func run(_ item: DownloadItem) async {
         item.state = .running
-        item.log.append("— \(item.url)")
+        openLog(for: item)
+        defer { item.logWriter = nil }
+        item.record("— \(item.url)")
         let downloader: Downloader
         do { downloader = try makeDownloader() } catch {
             item.state = .failed(error.localizedDescription)
+            item.record("— failed: \(error.localizedDescription)")
             save()
             return
         }
@@ -191,18 +269,37 @@ public final class DownloadQueue {
             let result = try await task.value
             item.files = result.files
             item.transcripts = result.transcripts
-            if item.title == nil, let file = item.output { item.title = Self.title(fromFileName: file) }
+            item.subtitles = result.subtitles
+            if item.displayTitle == nil, let file = item.output { item.title = Self.title(fromFileName: file) }
+            for file in item.files + item.subtitles + item.transcripts { item.record("— saved \(file.path)") }
             item.state = .done
         } catch is CancellationError {
+            item.record("— cancelled")
             item.state = .cancelled
         } catch VDLError.needsLogin(let message) {
+            item.record("— needs a login: \(message)")
             item.state = .needsLogin(message)
         } catch {
+            item.record("— failed: \(error.localizedDescription)")
             item.state = .failed(error.localizedDescription)
         }
         item.activity = nil
         item.task = nil
         save()
+    }
+
+    /// A new log file per run, named by when it started and the video's ID.
+    private func openLog(for item: DownloadItem) {
+        guard let logDirectory else { return }
+        let id = item.info?.id ?? Sites.videoID(from: item.url) ?? String(item.id.uuidString.prefix(8))
+        do {
+            let writer = try LogFile(directory: logDirectory, videoID: id)
+            item.logWriter = writer
+            item.logFile = writer.url
+            writer.write("# VDL " + Date.ISO8601FormatStyle(timeZone: .current).format(Date()))
+        } catch {
+            NSLog("vdl: couldn't open a log file in \(logDirectory.path): \(error)")
+        }
     }
 
     /// "Blood_and_Black_Lace_1964 [1JRm5tBNJCg].mp4" -> "Blood and Black Lace 1964"
@@ -227,6 +324,10 @@ public final class DownloadQueue {
         var title: String?
         var files: [String]
         var transcripts: [String]
+        // Added later: optional so older saved queues still load.
+        var subtitles: [String]?
+        var info: VideoInfo?
+        var logFile: String?
     }
 
     func save() {
@@ -241,7 +342,8 @@ public final class DownloadQueue {
             }
             return Record(id: item.id, url: item.url, options: item.options, directory: item.directory.path,
                           state: state, message: message, title: item.title,
-                          files: item.files.map(\.path), transcripts: item.transcripts.map(\.path))
+                          files: item.files.map(\.path), transcripts: item.transcripts.map(\.path),
+                          subtitles: item.subtitles.map(\.path), info: item.info, logFile: item.logFile?.path)
         }
         do {
             try FileManager.default.createDirectory(at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -266,8 +368,12 @@ public final class DownloadQueue {
             item.title = r.title
             item.files = r.files.map { URL(fileURLWithPath: $0) }
             item.transcripts = r.transcripts.map { URL(fileURLWithPath: $0) }
+            item.subtitles = (r.subtitles ?? []).map { URL(fileURLWithPath: $0) }
+            item.info = r.info
+            item.logFile = r.logFile.map { URL(fileURLWithPath: $0) }
             return item
         }
         start()
+        fetchInfo()
     }
 }

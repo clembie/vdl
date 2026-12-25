@@ -18,9 +18,11 @@ test-swift:
 lint:
 	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp
 
-# The Mac app, built and run from the repo (real yt-dlp, real network).
+# The Mac app, built and run from the repo (real yt-dlp, real network). Each
+# download's log goes to sandbox/logs, not ~/Library/Logs/VDL.
 app:
-	swift run VDLApp
+	@mkdir -p $(SANDBOX)/logs
+	VDL_LOG_DIR="$(CURDIR)/$(SANDBOX)/logs" swift run VDLApp
 
 # Manual, real-network runs against sandbox/links.txt (gitignored). Downloads
 # land in sandbox/downloads; the full output is saved to sandbox/logs.

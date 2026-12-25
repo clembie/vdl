@@ -11,8 +11,25 @@
 # successful call print two "[vdl-progress]" lines, and --print makes it create
 # an empty media file at the -o template and print "[vdl-file] <path>".
 # STUB_SLEEP=N sleeps N seconds before anything else, to test cancelling.
+# Like real yt-dlp, --print implies --quiet: a successful call prints an
+# "[info]" line unless --print is given without --no-quiet.
+#
+# -J (the app's details request) prints info.json, with this call's URL and
+# the stub's directory filled in, and fails with $STUB_INFO_ERR if that's set.
+# It answers before STUB_SLEEP, logs to $STUB_LOG.info rather than $STUB_LOG,
+# and doesn't count towards STUB_FAIL, so download tests are unaffected.
 set -u
 [[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
+if [[ "${1:-}" == "-J" ]]; then
+  [[ -n "${STUB_LOG:-}" ]] && { printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG.info"
+  [[ -n "${STUB_INFO_ERR:-}" ]] && { echo "$STUB_INFO_ERR" >&2; exit 1; }
+  dir="$(cd "$(dirname "$0")" && pwd)"
+  for url; do :; done   # the last argument
+  url="${url//\\/\\\\}"; url="${url//&/\\&}"; url="${url//|/\\|}"   # escaped for sed
+  sed -e "s|__URL__|$url|" -e "s|__DIR__|file://$dir|g" "$dir/info.json" | tr -d '\n'
+  echo
+  exit 0
+fi
 [[ -n "${STUB_SLEEP:-}" ]] && exec sleep "$STUB_SLEEP"
 n_file="$STUB_LOG.count"
 n=$(( $(cat "$n_file" 2>/dev/null || echo 0) + 1 ))
@@ -20,11 +37,12 @@ echo "$n" > "$n_file"
 { printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG"
 (( n <= ${STUB_FAIL:-0} )) && { echo "${STUB_ERR:-ERROR: HTTP Error 403: Forbidden}" >&2; exit 1; }
 
-tmpl=""; prev=""; progress=0; print=0; ext=mp4
+tmpl=""; prev=""; progress=0; print=0; noquiet=0; ext=mp4
 for a in "$@"; do
   [[ "$prev" == "-o" ]] && tmpl="$a"
   [[ "$a" == "--progress-template" ]] && progress=1
   [[ "$a" == "--print" ]] && print=1
+  [[ "$a" == "--no-quiet" ]] && noquiet=1
   [[ "$a" == "-x" ]] && ext=mp3
   prev="$a"
 done
@@ -34,6 +52,9 @@ out() {  # the -o template with this call's values filled in
   printf '%s' "${f//"%(ext)s"/$1}"
 }
 
+if [[ $print == 0 || $noquiet == 1 ]]; then
+  echo "[info] id$n: Downloading 1 format(s): 137+140"
+fi
 if [[ "${STUB_SUBS:-0}" == 1 ]]; then
   printf '1\n00:00:00,000 --> 00:00:01,000\nhello world\n\n2\n00:00:01,000 --> 00:00:02,000\nhello world\n' > "$(out en.srt)"
 fi

@@ -80,8 +80,10 @@ say "versions"
 echo "    yt-dlp $(yt-dlp --version 2>/dev/null || echo MISSING)"
 echo "    $(ffmpeg -version 2>/dev/null | head -1 || echo 'ffmpeg MISSING')"
 if [[ $WITH_VIMEO -eq 1 ]]; then
-  if yt-dlp --list-impersonate-targets 2>/dev/null | grep -qi 'chrome' \
-     && ! yt-dlp --list-impersonate-targets 2>/dev/null | grep -qi 'unavailable'; then
+  # Captured first: under pipefail, grep -q exiting early can SIGPIPE yt-dlp
+  # and fail the check even when it matched.
+  targets="$(yt-dlp --list-impersonate-targets 2>/dev/null || true)"
+  if grep -qi 'chrome' <<<"$targets" && ! grep -qi 'unavailable' <<<"$targets"; then
     echo "    impersonation: ok (Vimeo will work with -c BROWSER or -w PASSWORD)"
   else
     echo "    impersonation: unavailable — Vimeo downloads may fail. See README."

@@ -42,12 +42,13 @@ extension DownloadMode {
 }
 
 extension DownloadOptions {
-    /// "Video · 1080p · editable · Brave logins"
+    /// "Video · 1080p · editable · .srt · Brave logins"
     var summary: String {
         var parts = [mode.displayName]
         if mode == .video {
             parts.append(maxHeight.map { "\($0)p" } ?? "best")
             if editable { parts.append("editable") }
+            if saveSRT { parts.append(".srt") }
         }
         if let browser = Browser.named(cookiesFromBrowser) { parts.append("\(browser.displayName) logins") }
         return parts.joined(separator: " · ")
@@ -62,6 +63,7 @@ final class AppModel {
     var mode: DownloadMode { didSet { defaults.set(mode.rawValue, forKey: "mode") } }
     var quality: Quality { didSet { defaults.set(quality.rawValue, forKey: "quality") } }
     var editable: Bool { didSet { defaults.set(editable, forKey: "editable") } }
+    var saveSRT: Bool { didSet { defaults.set(saveSRT, forKey: "saveSRT") } }
     var browser: Browser { didSet { defaults.set(browser.rawValue, forKey: "browser") } }
     var outputDirectory: URL { didSet { defaults.set(outputDirectory.path, forKey: "outputDirectory") } }
 
@@ -78,13 +80,14 @@ final class AppModel {
 
     var options: DownloadOptions {
         DownloadOptions(mode: mode, maxHeight: quality.maxHeight, editable: editable,
-                        cookiesFromBrowser: browser == .none ? nil : browser.rawValue)
+                        cookiesFromBrowser: browser == .none ? nil : browser.rawValue, saveSRT: saveSRT)
     }
 
     init() {
         mode = DownloadMode(rawValue: defaults.string(forKey: "mode") ?? "") ?? .video
         quality = Quality(rawValue: defaults.integer(forKey: "quality")) ?? .best
         editable = defaults.object(forKey: "editable") as? Bool ?? true
+        saveSRT = defaults.bool(forKey: "saveSRT")
         browser = Browser(rawValue: defaults.string(forKey: "browser") ?? "") ?? .none
         // Same default as the command-line tool.
         outputDirectory = defaults.string(forKey: "outputDirectory").map { URL(fileURLWithPath: $0) }
@@ -94,7 +97,11 @@ final class AppModel {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let store = ProcessInfo.processInfo.environment["VDL_QUEUE_FILE"].map { URL(fileURLWithPath: $0) }
             ?? support.appendingPathComponent("VDL/queue.json")
-        queue = DownloadQueue(storeURL: store)
+        // VDL_LOG_DIR: `make app` points it at sandbox/logs, next to make try's logs.
+        let logs = ProcessInfo.processInfo.environment["VDL_LOG_DIR"].map { URL(fileURLWithPath: $0) }
+            ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+                .appendingPathComponent("Logs/VDL")
+        queue = DownloadQueue(storeURL: store, logDirectory: logs)
         checkTools()
     }
 

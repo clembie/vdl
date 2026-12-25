@@ -26,6 +26,18 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [ ] **`vdl --doctor`** — print versions and the impersonation check that
       `install.sh` does, for troubleshooting later.
 
+## Subtitles
+
+- [x] `-s` / "Keep subtitles as .srt": the embedded English subtitles also
+      saved next to the video.
+- [ ] Regional English tracks are missed. `--sub-langs en,en-orig` matches
+      whole language codes, so a track uploaded as `en-US` or `en-GB` isn't
+      downloaded (the app warns about it). Don't fix it with `en.*`: with
+      `--write-auto-subs` that pulls every auto-translation. Options: list
+      `en,en-orig,en-US,en-GB,en-CA,en-AU` explicitly, or have the app pass
+      the exact track from the details.
+- [ ] Choice of subtitle language, and a way to turn embedding off.
+
 ## Mac app (Swift, same layout as ../hap-cutter)
 
 - [x] `VDLCore`: Swift port of the download logic, with parity tests against
@@ -36,8 +48,17 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent.
 - [ ] Playlist links download only the one video (DownloadOptions.wholePlaylist
       is never set); comes with the playlist prompt below.
-- [ ] Metadata on add via `yt-dlp -J`: title, thumbnail, duration, available
-      heights, subtitles, size estimate; playlist prompt.
+- [x] Metadata on add via `yt-dlp -J`: title, thumbnail, duration, available
+      heights, subtitles, size estimate.
+- [ ] Playlist prompt: the details already give `playlistCount` for a
+      playlist link; ask "this video or all N?" and set wholePlaylist.
+- [x] Size estimates are from the formats list, not yt-dlp's own selection;
+      check them against real downloads. (QA 2026-12-25: within 1% on five
+      downloads. `VideoInfo.pick` follows the selector's branches; the details
+      line now says what height and codec the download gets.)
+- [x] Log file per download in `~/Library/Logs/VDL/` (`sandbox/logs/` with
+      `make app`), and the in-app log was nearly empty: `--print` implies
+      `--quiet`, so the app passes `--no-quiet`.
 - [ ] Inline Vimeo password prompt; pass it via a private config file, not argv.
 - [ ] Manage yt-dlp: download the standalone build into Application Support,
       verify checksums, offer updates; "use my own yt-dlp" setting. Check

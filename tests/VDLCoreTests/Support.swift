@@ -33,9 +33,10 @@ struct Stub {
         Downloader(ytDlp: stubYtDlp, environment: environment(extra))
     }
 
-    /// Each yt-dlp invocation's argv.
-    func calls() -> [[String]] {
-        guard let text = try? String(contentsOf: log, encoding: .utf8) else { return [] }
+    /// Each yt-dlp invocation's argv: downloads, or -J details requests.
+    func calls(info: Bool = false) -> [[String]] {
+        let file = info ? URL(fileURLWithPath: log.path + ".info") : log
+        guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
         var calls: [[String]] = [], current: [String] = []
         for line in text.components(separatedBy: "\n").dropLast() {
             if line == "----" { calls.append(current); current = [] } else { current.append(line) }
@@ -58,13 +59,13 @@ struct Stub {
     }
 }
 
-/// Drops the flags only the app passes (each takes one value), and the random
-/// part of transcript staging directory names, so argv can be compared.
+/// Drops the flags only the app passes, with their values, and the random part
+/// of transcript staging directory names, so argv can be compared.
 func normalized(_ call: [String]) -> [String] {
-    var out: [String] = [], skip = false
+    var out: [String] = [], skip = 0
     for arg in call {
-        if skip { skip = false; continue }
-        if YtDlpArguments.appOnlyFlags.contains(arg) { skip = true; continue }
+        if skip > 0 { skip -= 1; continue }
+        if let values = YtDlpArguments.appOnlyFlags[arg] { skip = values; continue }
         out.append(arg.replacing(/\.vdl-tmp\.[^\/]+/, with: ".vdl-tmp.*"))
     }
     return out

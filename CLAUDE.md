@@ -13,11 +13,14 @@ Claude.
   `curl_cffi>=0.15,<0.16` for Vimeo, symlinks `bin/vdl` into `~/.local/bin`.
 - `tests/run.sh` — offline tests. `tests/stub/yt-dlp` is a fake yt-dlp that logs
   the argv vdl builds and can fail N times (`STUB_FAIL=N`) to simulate 403s.
+  It answers the app's `-J` details request from `tests/stub/info.json`
+  (logged to `$STUB_LOG.info`; `STUB_INFO_ERR` makes it fail). Like real
+  yt-dlp, `--print` silences its `[info]` line unless `--no-quiet` is given.
 - `Package.swift`, `Sources/VDLCore/` — the macOS app's UI-free core (same layout
   as `../hap-cutter`): a Swift port of `bin/vdl`'s logic, plus `DownloadQueue`
   (one download at a time, saved between launches).
 - `Sources/VDLApp/` — the SwiftUI app: link field, queue rows, settings panel.
-  `make app` runs it.
+  `make app` runs it, with logs in `sandbox/logs`.
 - `tests/VDLCoreTests/` — swift-testing suite. `ParityTests` runs `bin/vdl` and
   `VDLCore` against the same stub and requires identical yt-dlp argv.
 - `TODO.md` — known gaps and bugs; the backlog.
@@ -50,11 +53,11 @@ Claude.
 - `bin/vdl` and `Sources/VDLCore` implement the same rules (format selector,
   player clients, retryable and login errors, Vimeo rewrite, transcripts). Change
   both together; the parity tests fail otherwise. Flags only the app passes
-  (progress template, `--print`, `--ffmpeg-location`) are listed in
-  `YtDlpArguments.appOnlyFlags`.
+  (progress template, `--print`, `--no-quiet`, `--ffmpeg-location`) are listed
+  in `YtDlpArguments.appOnlyFlags` with how many values each takes.
 - Keep logic in `VDLCore` where the stub can test it; `VDLApp` is views and
   AppKit glue. To look at the app offline, run it with
-  `VDL_TOOLS_DIR=tests/stub STUB_LOG=… VDL_QUEUE_FILE=…` (add `STUB_SLEEP=600` to
-  keep a download "running").
+  `VDL_TOOLS_DIR=tests/stub STUB_LOG=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…` (add
+  `STUB_SLEEP=600` to keep a download "running").
 - Real-network checks are manual. Good test URLs: a short public YouTube video
   for the default path and `-e`, and `vdl -i URL` before anything long.

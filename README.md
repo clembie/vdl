@@ -21,6 +21,7 @@ vdl URL                  # best-quality mp4 -> ~/Downloads
 vdl -e URL               # h264/aac, imports into Resolve/Premiere/QuickTime
 vdl -q 1080 URL          # cap height
 vdl -a URL               # mp3
+vdl -s URL               # also keep the English subtitles as .srt next to the mp4
 vdl -t URL               # transcript: .srt + cleaned .txt
 vdl -i URL               # title/duration/formats, downloads nothing
 vdl -o DIR URL           # output directory (default ~/Downloads, or $VDL_OUT)
@@ -31,6 +32,11 @@ vdl -b links.txt         # batch: one URL per line ("-" reads stdin)
 ```
 
 Flags compose: `vdl -e -q 1080 -o ~/Movies URL`.
+
+Videos always get the uploader's English subtitles embedded in the mp4 (a
+track you can switch on in QuickTime or VLC). `-s` also keeps them as a
+separate `.srt`, which is what editors import. Neither includes YouTube's
+automatic captions; `-t` does, for a transcript without the video.
 
 ### Batch files
 
@@ -101,17 +107,26 @@ yt-dlp and ffmpeg as the command-line tool (found in `~/.local/bin` or Homebrew)
   the field and press Return, drop links or `.webloc` files on the window, or
   open a links file with ⌘O. Pasted text can be a links file (with `#`
   comments), a list, or prose; every link in it is picked up.
+- **Details** appear as soon as a link is added (`yt-dlp -J`, two at a time):
+  thumbnail, title, channel, length, the highest resolution on offer, what the
+  download will get when that's less ("up to 2160p · 1080p in H.264"), whether
+  there are English subtitles, and an approximate size for the chosen quality.
+  Editing-friendly on a video with no H.264 at all says which codec it gets.
+  A waiting link's quality menu lists only the sizes that video has.
 - **Settings** at the bottom (Video/Audio/Transcript, quality, editing-friendly,
-  logins, folder) apply to links added next. A link that hasn't started yet can
-  be changed from its row.
+  .srt subtitles, logins, folder) apply to links added next. A link that hasn't
+  started yet can be changed from its row.
 - **Downloads** run one at a time, in order. An age-gated or private video shows
   "Needs a login" with a **Retry with…** button for your browser's logins.
-  Right-click a row to copy its link, error or yt-dlp log.
+  Right-click a row to copy its link, error or yt-dlp log, or to show its log
+  file. Each download's full yt-dlp output, starting with the exact command,
+  is saved in `~/Library/Logs/VDL/` (`sandbox/logs/` with `make app`); logs
+  older than 30 days are deleted.
 - The list is saved in `~/Library/Application Support/VDL/queue.json`. Quitting
   mid-download picks up where it left off on the next launch.
 
-Not there yet: video details before downloading, Vimeo passwords, managing
-yt-dlp updates, and a signed .app. See `TODO.md`.
+Not there yet: a playlist prompt, Vimeo passwords, managing yt-dlp updates,
+and a signed .app. See `TODO.md`.
 
 ## Trying it from the repo
 

@@ -7,8 +7,91 @@ struct QueueTests {
     let stub: Stub
     init() throws { stub = try Stub() }
 
-    func queue(_ env: [String: String] = [:], store: URL? = nil) -> DownloadQueue {
-        DownloadQueue(storeURL: store) { stub.downloader(env) }
+    func queue(_ env: [String: String] = [:], store: URL? = nil, logs: URL? = nil) -> DownloadQueue {
+        DownloadQueue(storeURL: store, logDirectory: logs) { stub.downloader(env) }
+    }
+
+    var logs: URL { stub.dir.appendingPathComponent("logs") }
+
+    @Test func eachDownloadWritesALogFile() async throws {
+        let q = queue(logs: logs)
+        let item = q.add([YT], options: DownloadOptions(), directory: stub.out)[0]
+        await q.waitUntilIdle()
+        let file = try #require(item.logFile)
+        #expect(file.lastPathComponent.contains(/^\d{8}-\d{6}-abc123\.log$/))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        #expect(text.hasPrefix("# "))
+        #expect(text.contains("$ \(stubYtDlp.path) --no-playlist"))  // the exact call
+        #expect(text.contains("[info] id1: Downloading"))            // yt-dlp's normal output
+        #expect(text.contains("— saved \(stub.out.path)/Title [id1].mp4"))
+        #expect(!text.contains("\n[vdl-progress]"))                   // progress lines aren't logged
+    }
+
+    @Test func logFilesHideTheVideoPassword() async throws {
+        let q = queue(["STUB_FAIL": "1"], logs: logs)
+        let item = q.add([VM], options: DownloadOptions(videoPassword: "s3cret pass"), directory: stub.out)[0]
+        await q.waitUntilIdle()
+        let file = try #require(item.logFile)
+        #expect(file.lastPathComponent.hasSuffix("-987654321.log"))
+        let text = try String(contentsOf: file, encoding: .utf8)
+        #expect(text.contains("--video-password '<hidden>'"))
+        #expect(!text.contains("s3cret"))
+        #expect(text.contains("— failed: ERROR: HTTP Error 403: Forbidden"))
+        #expect(!item.log.joined().contains("s3cret"))
+    }
+
+    @Test func oldLogFilesAreDeleted() throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: logs, withIntermediateDirectories: true)
+        let old = logs.appendingPathComponent("20250101-000000-old.log")
+        let new = logs.appendingPathComponent("20261225-000000-new.log")
+        for f in [old, new] { fm.createFile(atPath: f.path, contents: Data()) }
+        try fm.setAttributes([.modificationDate: Date().addingTimeInterval(-31 * 24 * 3600)], ofItemAtPath: old.path)
+        _ = queue(logs: logs)
+        #expect(!fm.fileExists(atPath: old.path))
+        #expect(fm.fileExists(atPath: new.path))
+    }
+
+    @Test func fetchesDetailsForNewLinks() async {
+        let q = queue(["STUB_SLEEP": "30"])   // downloads hang; -J still answers
+        let items = q.add([YT, VM, "https://vimeo.com/2"], options: DownloadOptions(), directory: stub.out)
+        for _ in 0..<100 where items.contains(where: { $0.info == nil }) { try? await Task.sleep(for: .milliseconds(50)) }
+        #expect(items.map { $0.info?.title } == Array(repeating: "A Stub Video About Nothing", count: 3))
+        #expect(items[1].displayTitle == "A Stub Video About Nothing")
+        // Two at a time, so they may finish in either order.
+        #expect(Set(stub.calls(info: true).compactMap { $0.last }) == [YT, VM, "https://vimeo.com/2"])
+        q.cancelAll()
+        await q.waitUntilIdle()
+    }
+
+    @Test func detailsFailingDoesNotStopTheDownload() async {
+        let q = queue(["STUB_INFO_ERR": SitesTests.ageGate])
+        let item = q.add([YT], options: DownloadOptions(), directory: stub.out)[0]
+        await q.waitUntilIdle()
+        #expect(item.infoError == .needsLogin(SitesTests.ageGate))
+        #expect(item.state == .done)
+    }
+
+    @Test func retryWithLoginsFetchesDetailsAgain() async {
+        let q = queue(["STUB_INFO_ERR": SitesTests.ageGate, "STUB_FAIL": "1", "STUB_ERR": SitesTests.ageGate])
+        let item = q.add([YT], options: DownloadOptions(), directory: stub.out)[0]
+        await q.waitUntilIdle()
+        q.retry(item, cookiesFrom: "brave")
+        await q.waitUntilIdle()
+        #expect(stub.calls(info: true).count == 2)
+        #expect(stub.calls(info: true).last?.contains("brave") == true)
+    }
+
+    @Test func detailsAndSubtitlesAreSaved() async {
+        let store = stub.dir.appendingPathComponent("queue.json")
+        let first = queue(["STUB_SUBS": "1"], store: store)
+        first.add([YT], options: DownloadOptions(saveSRT: true), directory: stub.out)
+        await first.waitUntilIdle()
+
+        let second = DownloadQueue(storeURL: store, fetchesInfo: false) { stub.downloader() }
+        #expect(second.items[0].info?.heights.first == 1080)
+        #expect(second.items[0].subtitles.map(\.lastPathComponent) == ["Title [id1].en.srt"])
+        #expect(second.items[0].options.saveSRT)
     }
 
     @Test func downloadsInOrderAndReportsResults() async {

@@ -1,0 +1,44 @@
+{
+  "_type": "video",
+  "id": "abc123",
+  "title": "A Stub Video About Nothing",
+  "uploader": "Stub Channel",
+  "channel": "Stub Channel",
+  "duration": 754,
+  "duration_string": "12:34",
+  "live_status": "not_live",
+  "is_live": false,
+  "webpage_url": "__URL__",
+  "thumbnail": "__DIR__/thumb-large.jpg",
+  "thumbnails": [
+    {"url": "__DIR__/thumb-120.jpg", "id": "0", "width": 120, "height": 90},
+    {"url": "__DIR__/thumb.jpg", "id": "1", "width": 336, "height": 188},
+    {"url": "__DIR__/thumb-large.jpg", "id": "2", "width": 1280, "height": 720},
+    {"url": "__DIR__/thumb-unsized.webp", "id": "3"}
+  ],
+  "formats": [
+    {"format_id": "sb0", "ext": "mhtml", "vcodec": "none", "acodec": "none", "width": 160, "height": 90},
+    {"format_id": "139", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.5", "filesize": 4600000},
+    {"format_id": "140", "ext": "m4a", "vcodec": "none", "acodec": "mp4a.40.2", "filesize": 12200000},
+    {"format_id": "251", "ext": "webm", "vcodec": "none", "acodec": "opus", "filesize": 11800000},
+    {"format_id": "160", "ext": "mp4", "vcodec": "avc1.4d400c", "acodec": "none", "height": 144, "filesize": 3100000},
+    {"format_id": "133", "ext": "mp4", "vcodec": "avc1.4d4015", "acodec": "none", "height": 240, "filesize": 6800000},
+    {"format_id": "134", "ext": "mp4", "vcodec": "avc1.4d401e", "acodec": "none", "height": 360, "filesize": 14000000},
+    {"format_id": "18", "ext": "mp4", "vcodec": "avc1.42001E", "acodec": "mp4a.40.2", "height": 360, "filesize_approx": 30000000},
+    {"format_id": "135", "ext": "mp4", "vcodec": "avc1.4d401f", "acodec": "none", "height": 480, "filesize": 25000000},
+    {"format_id": "136", "ext": "mp4", "vcodec": "avc1.4d401f", "acodec": "none", "height": 720, "filesize": 48000000},
+    {"format_id": "247", "ext": "webm", "vcodec": "vp9", "acodec": "none", "height": 720, "filesize": 41000000},
+    {"format_id": "137", "ext": "mp4", "vcodec": "avc1.640028", "acodec": "none", "height": 1080, "filesize": 95000000},
+    {"format_id": "248", "ext": "webm", "vcodec": "vp9", "acodec": "none", "height": 1080, "filesize_approx": 80000000},
+    {"format_id": "399", "ext": "mp4", "vcodec": "av01.0.08M.08", "acodec": "none", "height": 1080, "filesize": 70000000}
+  ],
+  "subtitles": {
+    "en": [{"ext": "vtt", "url": "https://example.invalid/en.vtt", "name": "English"}],
+    "live_chat": [{"ext": "json", "url": "https://example.invalid/chat"}]
+  },
+  "automatic_captions": {
+    "en": [{"ext": "vtt", "url": "https://example.invalid/a.vtt"}],
+    "en-orig": [{"ext": "vtt", "url": "https://example.invalid/b.vtt"}],
+    "fr": [{"ext": "vtt", "url": "https://example.invalid/c.vtt"}]
+  }
+}

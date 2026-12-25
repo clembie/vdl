@@ -21,10 +21,12 @@ public struct DownloadOptions: Codable, Equatable, Sendable {
     public var wholePlaylist = false
     /// -w: password for a password-protected video (Vimeo).
     public var videoPassword: String?
+    /// -s: with video, also keep the English subtitles as an .srt next to the file.
+    public var saveSRT = false
 
     public init(mode: DownloadMode = .video, maxHeight: Int? = nil, editable: Bool = false,
                 formatOverride: String? = nil, cookiesFromBrowser: String? = nil,
-                wholePlaylist: Bool = false, videoPassword: String? = nil) {
+                wholePlaylist: Bool = false, videoPassword: String? = nil, saveSRT: Bool = false) {
         self.mode = mode
         self.maxHeight = maxHeight
         self.editable = editable
@@ -32,6 +34,24 @@ public struct DownloadOptions: Codable, Equatable, Sendable {
         self.cookiesFromBrowser = cookiesFromBrowser
         self.wholePlaylist = wholePlaylist
         self.videoPassword = videoPassword
+        self.saveSRT = saveSRT
+    }
+
+    // Every key is optional, so a queue saved before an option existed still loads.
+    enum CodingKeys: String, CodingKey {
+        case mode, maxHeight, editable, formatOverride, cookiesFromBrowser, wholePlaylist, videoPassword, saveSRT
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try c.decodeIfPresent(DownloadMode.self, forKey: .mode) ?? .video
+        maxHeight = try c.decodeIfPresent(Int.self, forKey: .maxHeight)
+        editable = try c.decodeIfPresent(Bool.self, forKey: .editable) ?? false
+        formatOverride = try c.decodeIfPresent(String.self, forKey: .formatOverride)
+        cookiesFromBrowser = try c.decodeIfPresent(String.self, forKey: .cookiesFromBrowser)
+        wholePlaylist = try c.decodeIfPresent(Bool.self, forKey: .wholePlaylist) ?? false
+        videoPassword = try c.decodeIfPresent(String.self, forKey: .videoPassword)
+        saveSRT = try c.decodeIfPresent(Bool.self, forKey: .saveSRT) ?? false
     }
 }
 
