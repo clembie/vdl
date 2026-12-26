@@ -72,8 +72,10 @@ Update this section whenever work moves.
   than QA's 25; nothing else changed).
 - **Testers' build without Sparkle (2026-12-26):** 0.1.0 build 27, with the
   icon, notarized; kept as `build/keep/VDL 0.1.0 (27, no Sparkle).dmg`.
-- **D7 built (2026-12-26), awaiting QA** in
-  [`qa/sparkle-updates.html`](../qa/sparkle-updates.html). HAP Cutter's setup:
+- **D7 built, QA passed (2026-12-26):**
+  [`qa/sparkle-updates.html`](../qa/sparkle-updates.html), all 7 checks,
+  including Install and Relaunch, the permission question, and an update
+  arriving mid-download (Keep Downloading, then it installed on quit). HAP Cutter's setup:
   Sparkle 2.10.1, `Sources/VDLApp/Updater.swift` (plus `VDL_FEED_URL` for
   local tests), Check for Updates… in the VDL menu, `build-app.sh` embedding
   and signing the framework, `scripts/publish-release.sh`, `RELEASING.md`,
@@ -88,7 +90,7 @@ Update this section whenever work moves.
   install by hand once and update themselves from the day the repo goes
   public. Tell them a manual Check for Updates… shows an error until then.
   Build it (signed 0.1.0 with Sparkle, `make release`) after the Sparkle QA.
-- **Next:** QA of Sparkle (in progress), then the testers' build, then D5 (the pre-release audit), then the repo goes
+- **Next:** the testers' build, then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
