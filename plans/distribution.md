@@ -93,6 +93,11 @@ Update this section whenever work moves.
 - **Testers' build made (2026-12-26):** 0.1.0 build 30, with Sparkle,
   notarized and stapled (app and dmg); kept as
   `build/keep/VDL 0.1.0 (30, Sparkle) - for testers.dmg`. It replaces build 27.
+- **Audit started (2026-12-26),** see the "Going public" checklist in
+  `TODO.md`: Sparkle's licence added to the app; FFmpeg flags and git history
+  clean; README rewritten for outside readers. Two questions open for the
+  user: source offers for yt-dlp's GPL mutagen and MPL certifi, and the
+  Vimeo ID in the tests.
 - **Next:** the user hands build 30 to the testers; then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**

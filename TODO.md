@@ -13,19 +13,28 @@ and the feed needs a public repo.
 
 Before the repo goes public (the pre-release audit, D5):
 - [ ] Every bundled binary's licence and notice is in the app, with source
-      offers where the licence asks (LGPL FFmpeg and LAME).
-- [ ] FFmpeg's build flags match the claims: no GPL or nonfree parts.
-- [ ] Git history: no secrets or personal data (test links, cookies,
-      passwords, `sandbox/` contents, keychain or notary details).
-- [ ] README, LICENSE, RELEASING.md and CHANGELOG.md read well for outside
-      readers.
+      offers where the licence asks (LGPL FFmpeg and LAME). Sparkle's licence
+      was missing (added 2026-12-26). Open: yt-dlp's macOS build includes
+      mutagen 1.48.1 (GPL-2.0-or-later) and certifi (MPL-2.0); offer their
+      source with each release, as for FFmpeg?
+- [x] FFmpeg's build flags match the claims: no GPL or nonfree parts
+      (`ffmpeg -L` says LGPL; `-buildconf` has no `--enable-gpl`/`nonfree`).
+- [ ] Git history (`main`, the only ref on GitHub): no tokens, keys, cookies,
+      passwords (only "secret"/"pw" in tests), home paths or sandbox files;
+      the email is in commit headers only, as in HAP Cutter's public history.
+      Open: Vimeo ID 987654321 (from the original skill's example) is in the
+      tests and history; is it a real private link?
+- [x] README rewritten for outside readers: the app first (download, Getting
+      started with logins), then the command-line tool. LICENSE (MIT),
+      RELEASING.md and CHANGELOG.md checked.
 
 Then:
 - [ ] Make the repo public; turn on GitHub Pages (`main`, `/docs`).
-- [ ] First run for someone who isn't the developer (D6): say before the first
-      Brave/Chrome cookie use that macOS will ask for keychain access; Safari
-      needs Full Disk Access (explain, with a button to the settings pane); a
-      "Getting started" in the README.
+- [ ] First run for someone who isn't the developer (D6): say in the app,
+      before the first Brave/Chrome/Edge cookie use, that macOS will ask for
+      keychain access; Safari needs Full Disk Access (explain, with a button to
+      the settings pane). The README's "Getting started" covers both
+      (2026-12-26); Safari's Full Disk Access is untested.
 - [ ] First release with `publish-release.sh` (D4): 0.1.0 as testers have it,
       so the feed exists. The update after it (subtitle languages, conversion)
       is the test that testers' copies update.

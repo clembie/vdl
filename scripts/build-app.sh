@@ -67,6 +67,7 @@ ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.fr
 rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" \
        "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
 install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/VDL"
+cp .build/artifacts/sparkle/Sparkle/LICENSE "$RES/Licenses/Sparkle-LICENSE.txt"
 
 # --- yt-dlp and deno
 [ -x build/tools/yt-dlp/yt-dlp_macos ] && [ -x build/tools/deno ] || ./scripts/fetch-tools.sh
@@ -97,6 +98,8 @@ VDL $VERSION is MIT licensed (VDL-LICENSE.txt). It includes:
 - yt-dlp, the Unlicense (yt-dlp-LICENSE.txt), built with Python and the
   libraries listed in yt-dlp-THIRD_PARTY_LICENSES.txt. https://github.com/yt-dlp/yt-dlp
 - deno, MIT (deno-LICENSE.md). https://deno.com
+- Sparkle, for updating VDL: MIT, with the licences of the code it includes
+  (Sparkle-LICENSE.txt). https://sparkle-project.org
 - FFmpeg with dav1d and LAME, LGPL; see FFmpeg-README.txt for licences and
   source code.
 EOF
