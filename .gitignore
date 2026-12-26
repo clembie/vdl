@@ -12,3 +12,6 @@
 /sandbox/
 .build/
 .swiftpm/
+
+# Build output: app bundle, ffmpeg, downloaded tools
+/build/
