@@ -90,7 +90,10 @@ Update this section whenever work moves.
   install by hand once and update themselves from the day the repo goes
   public. Tell them a manual Check for Updates… shows an error until then.
   Build it (signed 0.1.0 with Sparkle, `make release`) after the Sparkle QA.
-- **Next:** the testers' build, then D5 (the pre-release audit), then the repo goes
+- **Testers' build made (2026-12-26):** 0.1.0 build 30, with Sparkle,
+  notarized and stapled (app and dmg); kept as
+  `build/keep/VDL 0.1.0 (30, Sparkle) - for testers.dmg`. It replaces build 27.
+- **Next:** the user hands build 30 to the testers; then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
