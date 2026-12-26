@@ -29,7 +29,12 @@ Claude.
   `build-ffmpeg.sh` (LGPL ffmpeg with dav1d and LAME, from source),
   `fetch-tools.sh` (pinned, checksummed yt-dlp folder build and deno),
   `build-app.sh` (assemble, sign; `--release` notarizes with the `hapcutter`
-  profile and makes the zip and dmg). Output in `build/` (gitignored).
+  profile and makes the zip and dmg), `publish-release.sh` (GitHub release
+  and Sparkle appcast in `docs/`), `try-sparkle.sh` (a Sparkle update from a
+  local feed). Output in `build/` (gitignored). How to release: `RELEASING.md`;
+  release notes: `CHANGELOG.md`.
+- `Sources/VDLApp/Updater.swift` — Sparkle (2.10.1, as in HAP Cutter): VDL's own
+  updates. `VDL_FEED_URL` overrides the feed for local tests.
 - `design/AppIcon.svg` — the app icon's source (HAP Cutter's squircle and
   colours); `make icon` renders `assets/AppIcon.png`, which build-app.sh uses.
 - `TODO.md` — known gaps and bugs; the backlog.
@@ -52,8 +57,9 @@ Claude.
   (gitignored); output in `sandbox/downloads`, logs in `sandbox/logs`.
 - `make ffmpeg`, `make tools`, `make bundle` (ad-hoc `build/VDL.app`),
   `make release` (signed, notarized; needs a clean tree). To try VDL.app's
-  updates without touching the real copies, run its executable with
-  `VDL_SUPPORT_DIR=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…`.
+  tool updates without touching the real copies, `make try-update` (or run its
+  executable with `VDL_SUPPORT_DIR=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…`); for
+  Sparkle, `make try-sparkle` (`VDL_SPARKLE_AUTO=1` for no clicks).
 
 ## Rules
 
@@ -75,6 +81,8 @@ Claude.
   AppKit glue. To look at the app offline, run it with
   `VDL_TOOLS_DIR=tests/stub STUB_LOG=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…` (add
   `STUB_SLEEP=600` to keep a download "running").
+- The Sparkle private key (account `vdl`) stays in the login keychain, never
+  in the repo; local tests use a throwaway key in `sandbox/sparkle-test/`.
 - Don't re-sign deno: it keeps Deno's Developer ID signature (and its JIT
   entitlements), which `ToolUpdater` checks after `deno upgrade`. yt-dlp's
   folder build goes in `Contents/Resources`, not `Helpers`: it mixes code and

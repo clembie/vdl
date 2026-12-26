@@ -16,6 +16,7 @@
 #
 # Layout (plans/distribution.md, D1 and the spike results):
 #   Contents/MacOS/VDL
+#   Contents/Frameworks/Sparkle.framework   app updates, without its XPC services
 #   Contents/Helpers/ffmpeg, ffprobe   signed with our identity
 #   Contents/Helpers/deno              left as Deno signed it
 #   Contents/Resources/yt-dlp/         yt-dlp's folder build. It mixes code with
@@ -38,6 +39,10 @@ VERSION="${VDL_VERSION:-$(cat VERSION)}"
 BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 IDENTITY="${VDL_SIGN_IDENTITY:-Developer ID Application}"
 NOTARY_PROFILE="${VDL_NOTARY_PROFILE:-hapcutter}"
+# Sparkle updates (RELEASING.md): the appcast, served by GitHub Pages from docs/,
+# and the public half of the EdDSA key in the login keychain (account "vdl").
+FEED_URL="https://clembie.github.io/vdl/appcast.xml"
+SPARKLE_PUBLIC_KEY="ybGR1TuUZZXwAGubv5wMqTOU3r2LM6U/JX3qYXS2hkQ="
 
 if [ "$RELEASE" = 1 ] && [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     echo "error: uncommitted changes; a release must be built from a commit." >&2
@@ -55,6 +60,13 @@ HELPERS="$APP/Contents/Helpers"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$RES/Licenses" "$HELPERS"
 cp "$BIN" "$APP/Contents/MacOS/VDL"
+
+# --- Sparkle. VDL isn't sandboxed, so Sparkle's XPC services aren't needed.
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$(dirname "$BIN")/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
+rm -rf "$APP/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices" \
+       "$APP/Contents/Frameworks/Sparkle.framework/XPCServices"
+install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS/VDL"
 
 # --- yt-dlp and deno
 [ -x build/tools/yt-dlp/yt-dlp_macos ] && [ -x build/tools/deno ] || ./scripts/fetch-tools.sh
@@ -123,6 +135,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>NSHighResolutionCapable</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
     $ICON_KEY
+    <key>SUFeedURL</key><string>$FEED_URL</string>
+    <key>SUPublicEDKey</key><string>$SPARKLE_PUBLIC_KEY</string>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -143,8 +157,9 @@ PLIST
 is_macho() { file -b "$1" | grep -q Mach-O; }
 
 # Signs everything nested in the app, innermost first: yt-dlp's libraries,
-# its Python.framework, its launcher, then ffmpeg and ffprobe. deno keeps
-# Deno's signature. Arguments are passed to codesign.
+# its Python.framework, its launcher, then ffmpeg and ffprobe, then Sparkle's
+# helper tools and the framework itself. deno keeps Deno's signature.
+# Arguments are passed to codesign.
 sign_nested() {
     YT="$RES/yt-dlp"
     find "$YT/_internal" -type f ! -path '*/Python.framework/*' | while IFS= read -r f; do
@@ -154,6 +169,10 @@ sign_nested() {
     codesign --force "$@" "$YT/yt-dlp_macos"
     for tool in ffmpeg ffprobe; do
         [ -e "$HELPERS/$tool" ] && codesign --force "$@" "$HELPERS/$tool"
+    done
+    SPARKLE="$APP/Contents/Frameworks/Sparkle.framework"
+    for code in "$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE"; do
+        codesign --force "$@" "$code"
     done
     return 0
 }

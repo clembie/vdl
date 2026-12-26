@@ -1,4 +1,4 @@
-.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release try-update icon
+.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release try-update try-sparkle icon
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -44,6 +44,11 @@ bundle:
 # Signed with Developer ID, notarized and stapled: build/VDL <version>.zip and .dmg.
 release:
 	./scripts/build-app.sh --release
+
+# Watch VDL.app update itself with Sparkle, from a local feed on 127.0.0.1 and
+# a throwaway signing key (scripts/try-sparkle.sh). Run make bundle first.
+try-sparkle:
+	./scripts/try-sparkle.sh
 
 # Watch VDL.app update its tools for real, without touching the real copies:
 # a copy of build/VDL.app that claims older yt-dlp and deno, run against

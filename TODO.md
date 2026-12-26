@@ -83,8 +83,10 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [ ] `make try-update` runs a copy of VDL.app with the same bundle ID, so it
       shares the real app's settings, including the last update check. Give
       it its own defaults domain if that gets confusing.
-- [ ] **App updates with Sparkle, the way HAP Cutter does it** (decided
-      2026-12-25; later, after the signed build). VDL and HAP Cutter are one
+- [x] **App updates with Sparkle, the way HAP Cutter does it** (built
+      2026-12-26: RELEASING.md, `make try-sparkle`; the feed goes live with
+      the public repo). Originally: (decided 2026-12-25; later, after the
+      signed build). VDL and HAP Cutter are one
       suite, so copy its setup: ../hap-cutter's `Package.swift` (Sparkle
       2.10.1), `Sources/HapCutter/Updater.swift`, the Sparkle parts of
       `scripts/build-app.sh` and `scripts/publish-release.sh`, and

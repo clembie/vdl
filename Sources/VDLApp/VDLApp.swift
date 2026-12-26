@@ -12,6 +12,9 @@ struct VDLApp: App {
         }
         .defaultSize(width: 900, height: 760)
         .commands {
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton(updater: .shared)
+            }
             CommandGroup(replacing: .newItem) {
                 Button("Open Links File…") { AppModel.shared.showOpenPanel() }
                     .keyboardShortcut("o")
@@ -42,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Needed when launched as a bare executable (swift run) rather than from the .app.
         NSApp.setActivationPolicy(.regular)
+        // Starts Sparkle's scheduled checks (VDL.app only).
+        MainActor.assumeIsolated { _ = Updater.shared }
         NSApp.activate(ignoringOtherApps: true)
         // Start with nothing focused: AppKit would otherwise put the cursor in the
         // link field, and ⌘V would paste into it instead of adding the links.

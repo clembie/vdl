@@ -144,7 +144,8 @@ make release   # Developer ID signed and notarized: build/VDL <version>.zip and 
 ```
 
 `make bundle` fetches the pinned yt-dlp and deno releases (`scripts/fetch-tools.sh`).
-Apple Silicon only.
+Apple Silicon only. Publishing a release and the Sparkle update feed: see
+[RELEASING.md](RELEASING.md).
 
 ## Trying it from the repo
 

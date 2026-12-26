@@ -15,3 +15,6 @@
 
 # Build output: app bundle, ffmpeg, downloaded tools
 /build/
+
+# An exported Sparkle signing key (RELEASING.md): never commit it
+*sparkle-key*.txt

@@ -70,8 +70,22 @@ Update this section whenever work moves.
   points to `ffmpeg -buildconf`, since testers can't see the private repo.
   Both go into the build handed to the testers (0.1.0, a later build number
   than QA's 25; nothing else changed).
-- **Next:** D7 (Sparkle, the HAP Cutter way), then D5 (the pre-release audit),
-  then the repo goes public with D6 and D4.
+- **Testers' build without Sparkle (2026-12-26):** 0.1.0 build 27, with the
+  icon, notarized; kept as `build/keep/VDL 0.1.0 (27, no Sparkle).dmg`.
+- **D7 built (2026-12-26), awaiting QA** in
+  [`qa/sparkle-updates.html`](../qa/sparkle-updates.html). HAP Cutter's setup:
+  Sparkle 2.10.1, `Sources/VDLApp/Updater.swift` (plus `VDL_FEED_URL` for
+  local tests), Check for Updates… in the VDL menu, `build-app.sh` embedding
+  and signing the framework, `scripts/publish-release.sh`, `RELEASING.md`,
+  `CHANGELOG.md`. Feed: `https://clembie.github.io/vdl/appcast.xml`. VDL's own
+  key, `generate_keys --account vdl`, made 2026-12-26 (public half in
+  `build-app.sh`); **not yet backed up**. `make try-sparkle` tries an update
+  from a local feed with a throwaway key; unattended, it installed build 28
+  over 27, and a missing feed (404) showed nothing in a background check. A
+  check the user starts by hand should show Sparkle's error until the feed
+  exists (not tried).
+- **Next:** QA of Sparkle, then D5 (the pre-release audit), then the repo goes
+  public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
