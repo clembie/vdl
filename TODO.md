@@ -48,6 +48,11 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [ ] A waiting row's options menu ("Video · best · editable") looks like
       plain text: nothing shows it can be clicked (QA, 2026-12-26). Give it a
       chevron or a bordered style, and say why it's fixed once a row starts.
+      Worse: with nothing else downloading, a new link starts at once, so the
+      menu is never there to find. The user had never seen it. Options: a
+      short pause before the first download, a "review before downloading"
+      setting, or letting a finished or failed row change options and
+      download again.
 - [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent.
 - [ ] Playlist links download only the one video (DownloadOptions.wholePlaylist
       is never set); comes with the playlist prompt below.
