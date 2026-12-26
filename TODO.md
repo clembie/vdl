@@ -73,7 +73,8 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
       `RELEASING.md`'s "Reusing this setup in another app": its own EdDSA key
       (`generate_keys --account vdl`), the appcast in `docs/` on GitHub Pages.
       Pages and anonymous release downloads need a public repo (HAP Cutter's
-      is); vdl's is private for now. See `plans/distribution.md`, D7.
+      is); vdl's stays private until the pre-release audit in
+      `plans/distribution.md` (D5) passes. See D7 there.
 - [ ] Combine per-stream progress (video then audio) into one bar; needs the
       format sizes from `-J`.
 - [ ] Cancelling terminates yt-dlp but not an ffmpeg child it started

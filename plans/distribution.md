@@ -12,6 +12,11 @@ Update this section whenever work moves.
 - **Decided 2026-12-16:** how each tool gets updated (see Decisions). yt-dlp
   and deno update themselves; ffmpeg updates only with the app; the app
   updates through Sparkle.
+- **Decided 2026-12-26:** the repo stays private until a pre-release audit
+  passes (D5), the HAP Cutter way: it went public only once Sparkle worked and
+  its licences, bundled software included, were squared away. Sparkle's feed
+  and downloads need the public repo, so auto-update is switched on only after
+  that.
 - **Decided 2026-12-25:** VDL and HAP Cutter are one suite of tools. VDL's
   Sparkle setup copies HAP Cutter's, which has shipped since this plan was
   written (see D7). It's a later task, listed in `TODO.md`.
@@ -141,6 +146,13 @@ unstapled `.dmg`. Where it uploads depends on open question 2.
   - zimg (WTFPL), if the HDR tone mapping proposed in
     `formats-subtitles-ffmpeg.md` goes in.
 - An About or Licenses item in the Help menu.
+- **Pre-release audit, before the repo goes public** (decided 2026-12-26):
+  - every bundled binary's licence and notice is in the app, with source
+    offers where the licence asks (LGPL ffmpeg and LAME);
+  - the build flags match what's claimed (no GPL or nonfree ffmpeg parts);
+  - the git history holds no secrets or personal data: test links, cookies,
+    passwords, `sandbox/` contents, keychain or notary details;
+  - README, LICENSE and RELEASING.md are written for outside readers.
 
 ### D6. First run for someone who isn't you
 
@@ -251,5 +263,6 @@ Each is a short, throwaway experiment. Record the result here.
    distribution regardless of conversion).
 4. D1, D2, D3: build the signed app with its tool updater.
 5. D7 (Sparkle), then spike 5 on a clean Mac.
-6. D5, D6, D4: first release.
+6. D5 (including the pre-release audit), then make the repo public, then D6
+   and D4: first release, with auto-update live.
 7. Back to subtitle languages and conversion, shipped as updates.
