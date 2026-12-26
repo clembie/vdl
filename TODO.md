@@ -12,11 +12,12 @@ Testers have build 30 (2026-12-26). It updates itself once the feed exists,
 and the feed needs a public repo.
 
 Before the repo goes public (the pre-release audit, D5):
-- [ ] Every bundled binary's licence and notice is in the app, with source
-      offers where the licence asks (LGPL FFmpeg and LAME). Sparkle's licence
-      was missing (added 2026-12-26). Open: yt-dlp's macOS build includes
-      mutagen 1.48.1 (GPL-2.0-or-later) and certifi (MPL-2.0); offer their
-      source with each release, as for FFmpeg?
+- [x] Every bundled binary's licence and notice is in the app, with source
+      offers where the licence asks. Sparkle's licence was missing (added
+      2026-12-26). yt-dlp's macOS build includes mutagen 1.48.1
+      (GPL-2.0-or-later) and certifi (MPL-2.0): `fetch-tools.sh` fetches their
+      source and yt-dlp's, pinned, and `publish-release.sh` attaches them to
+      each release with FFmpeg's and LAME's (decided 2026-12-26).
 - [x] FFmpeg's build flags match the claims: no GPL or nonfree parts
       (`ffmpeg -L` says LGPL; `-buildconf` has no `--enable-gpl`/`nonfree`).
 - [ ] Git history (`main`, the only ref on GitHub): no tokens, keys, cookies,

@@ -7,8 +7,9 @@
 #   ./scripts/publish-release.sh --appcast  only update the feed (e.g. after publishing a draft)
 #
 # Adapted from ../hap-cutter (see RELEASING.md). The GitHub release gets the .dmg (main
-# download), the .zip, and the FFmpeg and LAME source tarballs the bundled ffmpeg was built from
-# (the LGPL asks for the source to be offered alongside the binary). Release notes come from
+# download), the .zip, and the source of the bundled copyleft code, which the GPL, LGPL and MPL
+# ask to be offered alongside the binary: the FFmpeg and LAME tarballs ffmpeg was built from
+# (build-ffmpeg.sh), and yt-dlp, mutagen and certifi for yt-dlp's build (fetch-tools.sh). Release notes come from
 # this version's section of CHANGELOG.md.
 #
 # The feed points Sparkle at the .zip, signed with the EdDSA key stored in the login keychain
@@ -38,14 +39,17 @@ DMG="build/VDL $VERSION.dmg"
 ZIP="build/VDL $VERSION.zip"
 FFMPEG_SRC="$(find build/ffmpeg/download -name 'ffmpeg-*.tar.xz' 2>/dev/null | head -1)"
 LAME_SRC="$(find build/ffmpeg/download -name 'lame-*.tar.gz' 2>/dev/null | head -1)"
+YTDLP_SRC="$(find build/tools/source -name 'yt-dlp-*.tar.gz' 2>/dev/null | head -1)"
+MUTAGEN_SRC="$(find build/tools/source -name 'mutagen-*.tar.gz' 2>/dev/null | head -1)"
+CERTIFI_SRC="$(find build/tools/source -name 'certifi-*.tar.gz' 2>/dev/null | head -1)"
 SIGN_UPDATE=".build/artifacts/sparkle/Sparkle/bin/sign_update"
 SPARKLE_ACCOUNT="vdl"
 REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 APPCAST="docs/appcast.xml"
 
-for f in "$DMG" "$ZIP" "$FFMPEG_SRC" "$LAME_SRC" "$SIGN_UPDATE"; do
+for f in "$DMG" "$ZIP" "$FFMPEG_SRC" "$LAME_SRC" "$YTDLP_SRC" "$MUTAGEN_SRC" "$CERTIFI_SRC" "$SIGN_UPDATE"; do
     if [ ! -f "$f" ]; then
-        echo "error: missing ${f:-FFmpeg or LAME source tarball}. Run build-ffmpeg.sh and build-app.sh --release first." >&2
+        echo "error: missing ${f:-a source tarball}. Run build-ffmpeg.sh, fetch-tools.sh and build-app.sh --release first." >&2
         exit 1
     fi
 done
@@ -124,7 +128,7 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 cp "$DMG" "$STAGE/VDL-$VERSION.dmg"
 cp "$ZIP" "$STAGE/VDL-$VERSION.zip"
-cp "$FFMPEG_SRC" "$LAME_SRC" "$STAGE/"
+cp "$FFMPEG_SRC" "$LAME_SRC" "$YTDLP_SRC" "$MUTAGEN_SRC" "$CERTIFI_SRC" "$STAGE/"
 
 NOTES="$STAGE/notes.md"
 cat > "$NOTES" <<EOF
@@ -136,7 +140,7 @@ $CHANGES
 
 Requires an Apple Silicon Mac with macOS 14 or later. Signed and notarized by Apple; yt-dlp, deno and ffmpeg are built in, so nothing else needs installing, and VDL keeps yt-dlp and deno up to date itself.
 
-The .zip contains the same app. $(basename "$FFMPEG_SRC") and $(basename "$LAME_SRC") are the source of the bundled FFmpeg and LAME (LGPL); scripts/build-ffmpeg.sh shows how they were built.
+The .zip contains the same app. The tarballs are the source of the bundled copyleft code: $(basename "$FFMPEG_SRC") and $(basename "$LAME_SRC") for ffmpeg (LGPL; scripts/build-ffmpeg.sh shows how it was built), and $(basename "$YTDLP_SRC"), $(basename "$MUTAGEN_SRC") (GPL) and $(basename "$CERTIFI_SRC") (MPL) for yt-dlp's official macOS build, which VDL includes unchanged.
 EOF
 
 if ! gh api "repos/{owner}/{repo}/commits/$(git rev-parse HEAD)" --silent 2>/dev/null; then

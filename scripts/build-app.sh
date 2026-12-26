@@ -95,8 +95,13 @@ cp LICENSE "$RES/Licenses/VDL-LICENSE.txt"
 cat > "$RES/Licenses/README.txt" <<EOF
 VDL $VERSION is MIT licensed (VDL-LICENSE.txt). It includes:
 
-- yt-dlp, the Unlicense (yt-dlp-LICENSE.txt), built with Python and the
-  libraries listed in yt-dlp-THIRD_PARTY_LICENSES.txt. https://github.com/yt-dlp/yt-dlp
+- yt-dlp, the Unlicense (yt-dlp-LICENSE.txt): its official macOS build,
+  unchanged, which includes Python and the libraries listed in
+  yt-dlp-THIRD_PARTY_LICENSES.txt. Among them are mutagen (GNU GPL v2 or
+  later) and certifi (MPL 2.0); the file's other GPL and LGPL entries are for
+  other platforms' builds. Their source, and yt-dlp's, is attached
+  to each VDL release on GitHub (https://github.com/clembie/vdl/releases), and
+  at https://github.com/yt-dlp/yt-dlp and https://pypi.org.
 - deno, MIT (deno-LICENSE.md). https://deno.com
 - Sparkle, for updating VDL: MIT, with the licences of the code it includes
   (Sparkle-LICENSE.txt). https://sparkle-project.org
