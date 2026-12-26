@@ -21,7 +21,15 @@
 set -u
 [[ "${1:-}" == "--version" ]] && { echo "2099.01.01"; exit 0; }
 if [[ "${1:-}" == "-J" ]]; then
-  [[ -n "${STUB_LOG:-}" ]] && { printf '%s\n' "$@"; echo "----"; } >> "$STUB_LOG.info"
+  # One write per call: the app runs two details requests at once, and bash
+  # 3.2 writes even a single multi-line printf a line at a time, so the two
+  # would interleave. cat copies a small file in one write.
+  if [[ -n "${STUB_LOG:-}" ]]; then
+    rec="$(mktemp)"
+    printf '%s\n' "$@" ---- > "$rec"
+    cat "$rec" >> "$STUB_LOG.info"
+    rm -f "$rec"
+  fi
   [[ -n "${STUB_INFO_ERR:-}" ]] && { echo "$STUB_INFO_ERR" >&2; exit 1; }
   dir="$(cd "$(dirname "$0")" && pwd)"
   for url; do :; done   # the last argument
