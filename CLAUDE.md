@@ -18,11 +18,18 @@ Claude.
   yt-dlp, `--print` silences its `[info]` line unless `--no-quiet` is given.
 - `Package.swift`, `Sources/VDLCore/` — the macOS app's UI-free core (same layout
   as `../hap-cutter`): a Swift port of `bin/vdl`'s logic, plus `DownloadQueue`
-  (one download at a time, saved between launches).
+  (one download at a time, saved between launches), `ToolLocator` (which
+  yt-dlp/deno/ffmpeg to use) and `ToolUpdater` (keeps the app's yt-dlp and deno
+  current in Application Support). `tests/stub/deno` fakes `deno upgrade`.
 - `Sources/VDLApp/` — the SwiftUI app: link field, queue rows, settings panel.
   `make app` runs it, with logs in `sandbox/logs`.
 - `tests/VDLCoreTests/` — swift-testing suite. `ParityTests` runs `bin/vdl` and
   `VDLCore` against the same stub and requires identical yt-dlp argv.
+- `scripts/` — building VDL.app (adapted from `../hap-cutter`):
+  `build-ffmpeg.sh` (LGPL ffmpeg with dav1d and LAME, from source),
+  `fetch-tools.sh` (pinned, checksummed yt-dlp folder build and deno),
+  `build-app.sh` (assemble, sign; `--release` notarizes with the `hapcutter`
+  profile and makes the zip and dmg). Output in `build/` (gitignored).
 - `TODO.md` — known gaps and bugs; the backlog.
 - `plans/` — design plans, one markdown file per piece of work. Each opens with
   "Where things stand": keep it current when work moves.
@@ -41,6 +48,10 @@ Claude.
   with" lines. Don't add them in the first place.
 - `make try` — manual real-network run of `bin/vdl` on `sandbox/links.txt`
   (gitignored); output in `sandbox/downloads`, logs in `sandbox/logs`.
+- `make ffmpeg`, `make tools`, `make bundle` (ad-hoc `build/VDL.app`),
+  `make release` (signed, notarized; needs a clean tree). To try VDL.app's
+  updates without touching the real copies, run its executable with
+  `VDL_SUPPORT_DIR=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…`.
 
 ## Rules
 
@@ -62,5 +73,9 @@ Claude.
   AppKit glue. To look at the app offline, run it with
   `VDL_TOOLS_DIR=tests/stub STUB_LOG=… VDL_QUEUE_FILE=… VDL_LOG_DIR=…` (add
   `STUB_SLEEP=600` to keep a download "running").
+- Don't re-sign deno: it keeps Deno's Developer ID signature (and its JIT
+  entitlements), which `ToolUpdater` checks after `deno upgrade`. yt-dlp's
+  folder build goes in `Contents/Resources`, not `Helpers`: it mixes code and
+  data, which codesign refuses in a code location.
 - Real-network checks are manual. Good test URLs: a short public YouTube video
   for the default path and `-e`, and `vdl -i URL` before anything long.

@@ -125,8 +125,26 @@ yt-dlp and ffmpeg as the command-line tool (found in `~/.local/bin` or Homebrew)
 - The list is saved in `~/Library/Application Support/VDL/queue.json`. Quitting
   mid-download picks up where it left off on the next launch.
 
-Not there yet: a playlist prompt, Vimeo passwords, managing yt-dlp updates,
-and a signed .app. See `TODO.md`.
+- **Tools:** VDL.app carries its own yt-dlp, deno (for YouTube's JavaScript
+  challenges) and ffmpeg, and keeps yt-dlp and deno current: once a day, between
+  downloads, from each project's official releases (yt-dlp's checked against
+  its published checksums, deno's against Deno's signature). The Tools row in
+  settings shows what's in use, with **Check Now** and **Use Built-in
+  Versions**. Running from the repo (`make app`) uses Homebrew's tools instead.
+
+Not there yet: a playlist prompt, Vimeo passwords, and app updates (Sparkle).
+See `TODO.md`.
+
+## Building VDL.app
+
+```sh
+make ffmpeg    # once: LGPL ffmpeg with dav1d and LAME, built from source
+make bundle    # build/VDL.app, ad-hoc signed, for this Mac
+make release   # Developer ID signed and notarized: build/VDL <version>.zip and .dmg
+```
+
+`make bundle` fetches the pinned yt-dlp and deno releases (`scripts/fetch-tools.sh`).
+Apple Silicon only.
 
 ## Trying it from the repo
 

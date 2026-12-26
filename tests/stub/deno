@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Fake deno for ToolUpdater tests. --version prints VERSION below.
+# `upgrade --output PATH --version V` writes a copy of this script with
+# VERSION=V, the way the real one writes the new release to PATH.
+# STUB_DENO_FAIL=msg makes upgrade fail with that message.
+VERSION=2.0.0
+case "${1:-}" in
+  --version) echo "deno $VERSION (stable, release, aarch64-apple-darwin)" ;;
+  upgrade)
+    shift; out=""; want=""
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --output|-o) out="$2"; shift ;;
+        --version) want="$2"; shift ;;
+      esac
+      shift
+    done
+    [[ -n "${STUB_DENO_FAIL:-}" ]] && { echo "error: $STUB_DENO_FAIL" >&2; exit 1; }
+    sed "s/^VERSION=.*/VERSION=$want/" "$0" > "$out" && chmod +x "$out"
+    echo "Upgraded successfully to Deno v$want" ;;
+esac

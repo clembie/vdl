@@ -70,10 +70,9 @@ final class AppModel {
     var linkText = ""
     /// A short message under the link field, e.g. "No links found in the clipboard."
     var notice: String?
-    /// yt-dlp / ffmpeg as found at launch; nil while checking.
-    var toolStatus: (text: String, isError: Bool)?
-
     let queue: DownloadQueue
+    /// yt-dlp, deno and ffmpeg, and their updates.
+    let tools: ToolsModel
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var noticeTask: Task<Void, Never>?
@@ -102,7 +101,7 @@ final class AppModel {
             ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
                 .appendingPathComponent("Logs/VDL")
         queue = DownloadQueue(storeURL: store, logDirectory: logs)
-        checkTools()
+        tools = ToolsModel(queue: queue)
     }
 
     // MARK: Adding links
@@ -187,34 +186,12 @@ final class AppModel {
         NSWorkspace.shared.open(outputDirectory)
     }
 
-    func checkTools() {
-        toolStatus = nil
-        Task {
-            toolStatus = await Task.detached { Self.describeTools() }.value
-        }
+    /// The licences of VDL and the tools it bundles (VDL.app only).
+    var licensesFolder: URL? {
+        ToolLocator.current().appBundle?.appendingPathComponent("Contents/Resources/Licenses")
     }
 
-    nonisolated private static func describeTools() -> (text: String, isError: Bool) {
-        guard let ytDlp = Tools.ytDlp else {
-            return ("yt-dlp not found. Install it with `brew install yt-dlp` (or the repo's install.sh).", true)
-        }
-        let dir = ytDlp.deletingLastPathComponent().path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
-        let version = (try? run(ytDlp, ["--version"]))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "?"
-        guard Tools.ffmpeg != nil else {
-            return ("yt-dlp \(version) in \(dir), but no ffmpeg: needed to merge video and audio (`brew install ffmpeg`).", true)
-        }
-        return ("yt-dlp \(version) in \(dir)", false)
-    }
-
-    nonisolated private static func run(_ tool: URL, _ args: [String]) throws -> String {
-        let p = Process(), out = Pipe()
-        p.executableURL = tool
-        p.arguments = args
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        try p.run()
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
+    func showLicenses() {
+        if let folder = licensesFolder { NSWorkspace.shared.open(folder) }
     }
 }

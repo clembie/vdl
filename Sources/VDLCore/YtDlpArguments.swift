@@ -15,7 +15,7 @@ public enum YtDlpArguments {
 
     /// Flags the app adds that bin/vdl doesn't, with how many values each takes.
     public static let appOnlyFlags: [String: Int] = [
-        "--progress-template": 1, "--print": 1, "--no-quiet": 0, "--ffmpeg-location": 1,
+        "--progress-template": 1, "--print": 1, "--no-quiet": 0, "--ffmpeg-location": 1, "--js-runtimes": 1,
     ]
 
     /// Compose the format selector from -f / -q / -e rather than letting the
@@ -64,9 +64,9 @@ public enum YtDlpArguments {
         return ["--extractor-args", "youtube:player_client=\(client)"]
     }
 
-    /// Progress and final-path lines for the app, plus ffmpeg's location (an app
-    /// launched from Finder has no Homebrew on its PATH).
-    public static func appArguments(_ o: DownloadOptions, ffmpegDirectory: URL?) -> [String] {
+    /// Progress and final-path lines for the app, plus where ffmpeg and deno are
+    /// (an app launched from Finder has no Homebrew on its PATH).
+    public static func appArguments(_ o: DownloadOptions, ffmpegDirectory: URL?, deno: URL? = nil) -> [String] {
         var args = ["--progress-template", progressTemplate]
         // With --skip-download there's no media file to report; transcripts are
         // collected from the staging directory instead.
@@ -74,15 +74,21 @@ public enum YtDlpArguments {
         // and errors; --no-quiet brings yt-dlp's normal output back.
         if o.mode != .transcript { args += ["--print", "after_move:\(fileTag)%(filepath)s", "--no-quiet"] }
         if let dir = ffmpegDirectory { args += ["--ffmpeg-location", dir.path] }
-        return args
+        return args + runtimeArguments(deno: deno)
+    }
+
+    /// YouTube sends JavaScript challenges; yt-dlp solves them with deno, which
+    /// it would otherwise look for on the PATH.
+    public static func runtimeArguments(deno: URL?) -> [String] {
+        deno.map { ["--js-runtimes", "deno:\($0.path)"] } ?? []
     }
 
     /// Details for a link without downloading it: one JSON object on stdout.
     /// --flat-playlist keeps a playlist link to one quick request (entries are
     /// listed, not resolved). No player client: nothing is downloaded, so the
     /// 403s that the client order works around don't arise.
-    public static func info(url: String, options o: DownloadOptions) -> [String] {
-        var args = ["-J", "--flat-playlist", "--no-playlist"]
+    public static func info(url: String, options o: DownloadOptions, deno: URL? = nil) -> [String] {
+        var args = ["-J", "--flat-playlist", "--no-playlist"] + runtimeArguments(deno: deno)
         if let browser = o.cookiesFromBrowser, !browser.isEmpty { args += ["--cookies-from-browser", browser] }
         if let password = o.videoPassword, !password.isEmpty { args += ["--video-password", password] }
         return args + [url]
@@ -90,8 +96,8 @@ public enum YtDlpArguments {
 
     /// One yt-dlp call for one URL, in bin/vdl's argument order.
     public static func build(url: String, options o: DownloadOptions, directory: URL,
-                             client: String?, ffmpegDirectory: URL? = nil) -> [String] {
+                             client: String?, ffmpegDirectory: URL? = nil, deno: URL? = nil) -> [String] {
         common + ["-o", directory.path + "/" + outputName] + modeArguments(o) + extraArguments(o)
-            + clientArguments(client) + appArguments(o, ffmpegDirectory: ffmpegDirectory) + [url]
+            + clientArguments(client) + appArguments(o, ffmpegDirectory: ffmpegDirectory, deno: deno) + [url]
     }
 }

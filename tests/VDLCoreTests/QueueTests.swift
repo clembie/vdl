@@ -13,6 +13,18 @@ struct QueueTests {
 
     var logs: URL { stub.dir.appendingPathComponent("logs") }
 
+    @Test func heldQueueStartsNothingUntilReleased() async {
+        let q = queue()
+        q.isHeld = true
+        let item = q.add([YT], options: DownloadOptions(), directory: stub.out)[0]
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(item.state == .queued)
+        #expect(stub.calls().isEmpty)
+        q.isHeld = false
+        await q.waitUntilIdle()
+        #expect(item.state == .done)
+    }
+
     @Test func eachDownloadWritesALogFile() async throws {
         let q = queue(logs: logs)
         let item = q.add([YT], options: DownloadOptions(), directory: stub.out)[0]

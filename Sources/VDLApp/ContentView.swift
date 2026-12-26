@@ -426,21 +426,7 @@ struct SettingsPanel: View {
                 Button { model.revealOutputDirectory() } label: { Image(systemName: "folder") }
                     .help("Open in Finder")
             }
-            row("Tools") {
-                if let status = model.toolStatus {
-                    Text(status.text)
-                        .font(.caption)
-                        .foregroundStyle(status.isError ? .red : .secondary)
-                        .lineLimit(2)
-                        .textSelection(.enabled)
-                } else {
-                    Text("Checking yt-dlp…").font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button { model.checkTools() } label: { Image(systemName: "arrow.clockwise") }
-                    .buttonStyle(.borderless)
-                    .help("Check again")
-            }
+            row("Tools") { ToolsRow(tools: model.tools) }
         }
         .padding(14)
     }
@@ -452,6 +438,63 @@ struct SettingsPanel: View {
             HStack(spacing: 8) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+}
+
+/// Which yt-dlp, deno and ffmpeg are in use, and their updates.
+struct ToolsRow: View {
+    var tools: ToolsModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if tools.isChecking && tools.ytDlp.tool == nil {
+                Text("Checking tools…").foregroundStyle(.secondary)
+            } else if let problem = tools.problem {
+                Text(problem).foregroundStyle(.red).textSelection(.enabled)
+            } else {
+                Text(([tools.ytDlp.label, tools.deno.label, tools.ffmpeg.label] + [tools.av1].compactMap { $0 })
+                    .joined(separator: " · "))
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .help(paths)
+            }
+            if let status = tools.status ?? (tools.inApp ? tools.lastCheckText : nil) {
+                Text(status)
+                    .foregroundStyle(tools.statusIsError ? .orange : .secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+        }
+        .font(.caption)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if tools.inApp {
+            Toggle("Update automatically", isOn: Binding(get: { tools.autoUpdate }, set: { tools.autoUpdate = $0 }))
+                .help("Check once a day for new versions of yt-dlp and deno, between downloads.")
+                .controlSize(.small)
+            if tools.isUpdating {
+                ProgressView().controlSize(.small)
+            } else {
+                Button("Check Now") { Task { await tools.checkForUpdates() } }
+                    .controlSize(.small)
+                    .help("Check for new versions of yt-dlp and deno now")
+            }
+            Menu {
+                Button("Use Built-in Versions") { tools.useBundled() }
+                    .disabled(tools.ytDlp.tool?.source != .updated && tools.deno.tool?.source != .updated)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .disabled(tools.isUpdating)
+        }
+        Button { tools.refresh() } label: { Image(systemName: "arrow.clockwise") }
+            .buttonStyle(.borderless)
+            .help("Check again")
+    }
+
+    private var paths: String {
+        [tools.ytDlp, tools.deno, tools.ffmpeg].compactMap { $0.tool.map { "\($0.url.path)" } }.joined(separator: "\n")
     }
 }
 

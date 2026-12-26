@@ -143,6 +143,15 @@ public final class DownloadQueue {
 
     public var hasActiveItems: Bool { items.contains { $0.isActive } }
 
+    /// A download is in progress.
+    public var isDownloading: Bool { items.contains { $0.state == .running } }
+
+    /// While true, no new download starts; one in progress finishes. Set while
+    /// the tools update, so yt-dlp isn't replaced between a download's attempts.
+    public var isHeld = false {
+        didSet { if !isHeld { start() } }
+    }
+
     /// Adds links that aren't already waiting or downloading. Returns the new items.
     @discardableResult
     public func add(_ urls: [String], options: DownloadOptions, directory: URL) -> [DownloadItem] {
@@ -203,9 +212,9 @@ public final class DownloadQueue {
     }
 
     private func start() {
-        guard runner == nil, !stopped else { return }
+        guard runner == nil, !stopped, !isHeld else { return }
         runner = Task {
-            while !stopped, let item = items.first(where: { $0.state == .queued }) {
+            while !stopped, !isHeld, let item = items.first(where: { $0.state == .queued }) {
                 await run(item)
             }
             runner = nil

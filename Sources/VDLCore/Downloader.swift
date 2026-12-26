@@ -26,19 +26,24 @@ public struct Downloader: Sendable {
 
     public var ytDlp: URL
     public var ffmpegDirectory: URL?
+    /// For YouTube's JavaScript challenges.
+    public var deno: URL?
     /// Replaces the inherited environment for yt-dlp when set.
     public var environment: [String: String]?
 
-    public init(ytDlp: URL, ffmpegDirectory: URL? = nil, environment: [String: String]? = nil) {
+    public init(ytDlp: URL, ffmpegDirectory: URL? = nil, deno: URL? = nil, environment: [String: String]? = nil) {
         self.ytDlp = ytDlp
         self.ffmpegDirectory = ffmpegDirectory
+        self.deno = deno
         self.environment = environment
     }
 
-    /// Uses the yt-dlp and ffmpeg that `Tools` finds.
+    /// Uses the tools ToolLocator finds now, so an update applies to the next download.
     public static func located() throws -> Downloader {
-        guard let ytDlp = Tools.ytDlp else { throw VDLError.toolNotFound("yt-dlp") }
-        return Downloader(ytDlp: ytDlp, ffmpegDirectory: Tools.ffmpeg?.deletingLastPathComponent())
+        let tools = ToolLocator.current()
+        guard let ytDlp = tools.ytDlp()?.url else { throw VDLError.toolNotFound("yt-dlp") }
+        return Downloader(ytDlp: ytDlp, ffmpegDirectory: tools.ffmpeg()?.url.deletingLastPathComponent(),
+                          deno: tools.deno()?.url)
     }
 
     /// Throws VDLError.needsLogin, VDLError.failed, or CancellationError.
@@ -64,7 +69,7 @@ public struct Downloader: Sendable {
         for (i, client) in clients.enumerated() {
             try Task.checkCancellation()
             let args = YtDlpArguments.build(url: url, options: options, directory: stage ?? directory,
-                                            client: client, ffmpegDirectory: ffmpegDirectory)
+                                            client: client, ffmpegDirectory: ffmpegDirectory, deno: deno)
             onEvent(.attempt(client: client, command: Self.command(ytDlp, args)))
             let result = try await YtDlpProcess(executable: ytDlp, environment: environment).run(args) { stream, line in
                 if stream == .stdout, let p = DownloadProgress(line: line) {
@@ -94,7 +99,7 @@ public struct Downloader: Sendable {
         let url = options.videoPassword?.isEmpty == false ? Sites.vimeoPlayerURL(url) : url
         let json = LockedArray<String>()
         let result = try await YtDlpProcess(executable: ytDlp, environment: environment)
-            .run(YtDlpArguments.info(url: url, options: options)) { stream, line in
+            .run(YtDlpArguments.info(url: url, options: options, deno: deno)) { stream, line in
                 if stream == .stdout { json.append(line) }
             }
         guard result.status == 0 else { throw Self.error(from: result.stderr) }

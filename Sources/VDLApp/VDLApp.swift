@@ -28,6 +28,10 @@ struct VDLApp: App {
                 Button("Choose Download Folder…") { AppModel.shared.chooseOutputDirectory() }
                     .keyboardShortcut("o", modifiers: [.command, .shift])
             }
+            CommandGroup(after: .help) {
+                Button("Licences") { AppModel.shared.showLicenses() }
+                    .disabled(AppModel.shared.licensesFolder == nil)
+            }
         }
     }
 }

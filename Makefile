@@ -1,4 +1,4 @@
-.PHONY: install hooks test test-sh test-swift lint try app
+.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -21,7 +21,23 @@ test-swift:
 	swift test
 
 lint:
-	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp
+	shellcheck bin/vdl install.sh tests/run.sh tests/stub/yt-dlp tests/stub/deno scripts/*.sh
+
+# VDL.app with its tools inside (plans/distribution.md). ffmpeg is built from
+# source once (several minutes); tools fetches the pinned yt-dlp and deno.
+ffmpeg:
+	./scripts/build-ffmpeg.sh
+
+tools:
+	./scripts/fetch-tools.sh
+
+# build/VDL.app, ad-hoc signed, for this Mac.
+bundle:
+	./scripts/build-app.sh
+
+# Signed with Developer ID, notarized and stapled: build/VDL <version>.zip and .dmg.
+release:
+	./scripts/build-app.sh --release
 
 # The Mac app, built and run from the repo (real yt-dlp, real network). Each
 # download's log goes to sandbox/logs, not ~/Library/Logs/VDL.
