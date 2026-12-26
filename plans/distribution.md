@@ -79,12 +79,16 @@ Update this section whenever work moves.
   and signing the framework, `scripts/publish-release.sh`, `RELEASING.md`,
   `CHANGELOG.md`. Feed: `https://clembie.github.io/vdl/appcast.xml`. VDL's own
   key, `generate_keys --account vdl`, made 2026-12-26 (public half in
-  `build-app.sh`); **not yet backed up**. `make try-sparkle` tries an update
+  `build-app.sh`); backed up by the user (2026-12-26). `make try-sparkle` tries an update
   from a local feed with a throwaway key; unattended, it installed build 28
   over 27, and a missing feed (404) showed nothing in a background check. A
   check the user starts by hand should show Sparkle's error until the feed
   exists (not tried).
-- **Next:** QA of Sparkle, then D5 (the pre-release audit), then the repo goes
+- **Decided 2026-12-26: testers get a Sparkle build, not build 27,** so they
+  install by hand once and update themselves from the day the repo goes
+  public. Tell them a manual Check for Updates… shows an error until then.
+  Build it (signed 0.1.0 with Sparkle, `make release`) after the Sparkle QA.
+- **Next:** QA of Sparkle (in progress), then the testers' build, then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
