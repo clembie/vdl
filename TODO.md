@@ -31,15 +31,17 @@ Before the repo goes public (the pre-release audit, D5):
       RELEASING.md and CHANGELOG.md checked.
 
 Then:
-- [ ] Make the repo public; turn on GitHub Pages (`main`, `/docs`).
+- [x] Make the repo public; turn on GitHub Pages (`main`, `/docs`). Done
+      2026-12-26; the feed (`docs/appcast.xml`, empty until the first release)
+      is live at https://clembie.github.io/vdl/appcast.xml.
 - [ ] First run for someone who isn't the developer (D6): say in the app,
       before the first Brave/Chrome/Edge cookie use, that macOS will ask for
       keychain access; Safari needs Full Disk Access (explain, with a button to
       the settings pane). The README's "Getting started" covers both
       (2026-12-26); Safari's Full Disk Access is untested.
-- [ ] First release with `publish-release.sh` (D4): 0.1.0 as testers have it,
-      so the feed exists. The update after it (subtitle languages, conversion)
-      is the test that testers' copies update.
+- [ ] First release with `publish-release.sh` (D4): 0.1.1 (testers have
+      0.1.0, build 30), so their copies get it as their first Sparkle update.
+      The in-app first-run help above can follow in a later update.
 
 The skill split its work between the script and Claude: `vdl` downloads, and
 SKILL.md told Claude to check size first, verify the file with ffprobe, and

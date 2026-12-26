@@ -84,7 +84,11 @@ update_appcast() {
     # Release notes as simple HTML: **bold** and `code` spans, "- " lines become a list,
     # other lines paragraphs.
     # shellcheck disable=SC2016  # the backticks are Markdown, not command substitution
+    # Indented lines continue the list item above them (CHANGELOG.md wraps at 80
+    # columns); join them first.
     NOTES_HTML="$(printf '%s\n' "$CHANGES" \
+        | awk '/^  +[^ ]/ && held != "" { sub(/^ +/, ""); held = held " " $0; next }
+               { if (NR > 1) print held; held = $0 } END { print held }' \
         | sed -E -e 's#\*\*([^*]+)\*\*#<b>\1</b>#g' -e 's#`([^`]+)`#<code>\1</code>#g' | awk '
         /^- / { if (!list) { print "<ul>"; list=1 } sub(/^- /, ""); print "<li>" $0 "</li>"; next }
         { if (list) { print "</ul>"; list=0 } if (length($0)) print "<p>" $0 "</p>" }

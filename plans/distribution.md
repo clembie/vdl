@@ -99,7 +99,12 @@ Update this section whenever work moves.
   source of yt-dlp's GPL mutagen and MPL certifi is attached to each release
   like FFmpeg's; the Vimeo ID in the tests was rewritten out of the history
   (every commit hash changed on 2026-12-26).
-- **Next:** the user hands build 30 to the testers; then D5 (the pre-release audit), then the repo goes
+- **Repo public, Pages on (2026-12-26).** The audit passed (see `TODO.md`).
+  The feed is live, empty until the first release. The first release is
+  0.1.1 (Sparkle's licence, the source offers, the new README), so testers'
+  build 30 gets it as an update; the user runs `publish-release.sh`, since
+  the first signing asks for keychain access.
+- **Earlier next steps:** the user hands build 30 to the testers; then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
