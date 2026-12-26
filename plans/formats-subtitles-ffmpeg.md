@@ -17,12 +17,31 @@ Update this section whenever a phase moves.
 - **QA, 2026-12-25:** [`qa/details-and-srt.html`](../qa/details-and-srt.html)
   steps 1–7 done, all pass; step 8 (optional subtitle data) not done. Its one
   bug, the near-empty log, is fixed in `5cab7e4`.
-- **Now:** user runs [`qa/log-and-details.html`](../qa/log-and-details.html)
-  against `5cab7e4` (the log file, Copy Log, and the details line). That
-  closes Phase 0.
+- **Phase 0 is done (2026-12-26).** [`qa/log-and-details.html`](../qa/log-and-details.html)
+  passed in full, including the optional `~/Library/Logs/VDL/` check. See
+  "QA findings (2026-12-26)".
 - **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1
   and 3. See [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is
   part of that work. Phases 1 and 3 follow as updates to the released app.
+
+## QA findings (2026-12-26)
+
+From `qa/log-and-details.html`, with yt-dlp 2026.12.12. Every check passed.
+
+- Details lines as designed: "up to 2160p · 1080p in H.264" (Flying Car,
+  Editing-friendly), nothing extra for a 1080p video, and "720p in H.264" /
+  "720p" under a cap.
+- Log files: one per run, named by start time and video ID, header in local
+  time, last line the outcome (saved, needs a login, cancelled). A retry got
+  its own file. Copy Log held yt-dlp's full output, with every attempt in one
+  list (the file has one run each). Outside `make app` they went to
+  `~/Library/Logs/VDL/`.
+- The logs paid off straight away: two early Flying Car runs came out AV1 4K,
+  and the `-f 'bv*+ba/b'` line showed Editing-friendly was off at that point,
+  not a bug.
+- The row's options menu was hard to find: with nothing else downloading, a
+  link starts at once and the menu never appears. In `TODO.md`.
+- The SABR warning is still there on mweb; downloads still work.
 
 ## QA findings (2026-12-25)
 
@@ -168,7 +187,7 @@ prompt, Vimeo password field, managing yt-dlp, signed .app) stay in `TODO.md`.
 4. Fix whatever QA turns up, then commit the details/.srt work, the log file
    and the details line.
 
-Steps 1–4 done 2026-12-25 (`5cab7e4`). As built:
+Steps 1–4 done 2026-12-25 (`5cab7e4`), QA passed 2026-12-26. As built:
 
 - The log file starts with the yt-dlp command as a shell line (any
   `--video-password` value shown as `'<hidden>'`) and ends with "— saved …",
@@ -180,7 +199,7 @@ Steps 1–4 done 2026-12-25 (`5cab7e4`). As built:
   `VideoInfo.pick(_:)`, which walks the format selector's branches in order. A
   second height appears only when the pick is below the best on offer.
   Editing-friendly with no H.264 at all warns "no H.264: gets AV1" (or VP9).
-- Remaining: [`qa/log-and-details.html`](../qa/log-and-details.html).
+- QA: [`qa/log-and-details.html`](../qa/log-and-details.html), passed.
 
 ### Phase 1: subtitle languages
 

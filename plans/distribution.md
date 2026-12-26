@@ -20,10 +20,9 @@ Update this section whenever work moves.
 - **Decided 2026-12-25:** VDL and HAP Cutter are one suite of tools. VDL's
   Sparkle setup copies HAP Cutter's, which has shipped since this plan was
   written (see D7). It's a later task, listed in `TODO.md`.
-- **Not started.** Waiting on the last of Phase 0 of
-  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (its code is
-  committed in `5cab7e4`; only [`qa/log-and-details.html`](../qa/log-and-details.html)
-  is left) and on the open questions below.
+- **Not started.** Phase 0 of
+  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) is done
+  (2026-12-26). Waiting on the open questions below.
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
