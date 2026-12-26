@@ -136,3 +136,7 @@ output is saved in `sandbox/logs/`. `sandbox/` is gitignored. Pass flags with
 `ARGS`: `make try ARGS="-e -q 1080"`, `make try ARGS=-t`. Finished links get
 commented out, so after a partial run `make try ARGS="-c brave"` picks up the
 rest.
+
+## Licence
+
+MIT. See `LICENSE`.

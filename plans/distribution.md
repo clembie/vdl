@@ -20,17 +20,21 @@ Update this section whenever work moves.
 - **Decided 2026-12-25:** VDL and HAP Cutter are one suite of tools. VDL's
   Sparkle setup copies HAP Cutter's, which has shipped since this plan was
   written (see D7). It's a later task, listed in `TODO.md`.
+- **Decided 2026-12-26:** the open questions (see "Answered questions"):
+  three testers but a public repo, Apple Silicon only, first release as
+  proposed with Sparkle, MIT. First builds go out when the repo goes public,
+  and the following feature update tests Sparkle.
 - **Not started.** Phase 0 of
   [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) is done
-  (2026-12-26). Waiting on the open questions below.
+  (2026-12-26). **Next: spikes 1–3** (spike 4 is answered by HAP Cutter).
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
     (checked 2026-12-16);
   - HAP Cutter's `scripts/build-app.sh` and `scripts/publish-release.sh` to
     adapt.
+  - `LICENSE` (MIT, 2026-12-26).
 - **Not in place:**
-  - a LICENSE file;
   - a notarytool keychain profile for vdl (HAP Cutter's `hapcutter` profile
     may be reusable, since a profile holds Apple ID credentials, not anything
     app-specific).
@@ -63,7 +67,7 @@ bundled copy is the fallback for first launch and offline use.
 | yt-dlp | The app, using yt-dlp's own updater (`yt-dlp -U`) | Breaks when sites change, often within weeks. Essential. |
 | deno | The app, using deno's own updater (`deno upgrade`) | Rarely needed, but a new yt-dlp may require a newer deno than the app shipped with, which would break YouTube until the next app release. Same mechanism as yt-dlp, so cheap insurance. |
 | ffmpeg + ffprobe | App releases only | ffmpeg.org publishes no official Mac builds. Ours is a custom build (LGPL, dav1d, LAME), so updating it means building and publishing it ourselves, which is an app release anyway. Third-party builds differ in licence, codecs and signing, and some are Intel-only. Site changes don't affect ffmpeg, so nothing is urgent. |
-| The app (and the ffmpeg in it) | Sparkle | Without an app updater, recipients drift onto old versions and old ffmpeg. Moved from "later" into the first release (see open question 3). |
+| The app (and the ffmpeg in it) | Sparkle | Without an app updater, recipients drift onto old versions and old ffmpeg. In the first release (decided 2026-12-26, see "Answered questions"). |
 
 Only each project's official release source is ever used: an updater that
 downloads and runs code is a security risk.
@@ -130,7 +134,7 @@ downloads and runs code is a security risk.
 `scripts/publish-release.sh` adapted from HAP Cutter's: tags the commit and
 uploads the `.dmg` and `.zip`, together with the source tarballs the LGPL
 asks for (ffmpeg, LAME). It refuses to run with uncommitted changes or an
-unstapled `.dmg`. Where it uploads depends on open question 2.
+unstapled `.dmg`. It uploads to GitHub Releases on `clembie/vdl` (answered question 2).
 
 ### D5. Licences and notices
 
@@ -182,13 +186,13 @@ if one leaks.
 - `publish-release.sh` also:
   - signs the release `.zip` with Sparkle's EdDSA key;
   - updates the appcast (the feed file Sparkle reads), hosted next to the
-    downloads (open question 2).
+    downloads, in `docs/` on GitHub Pages (answered question 2).
 
   The private EdDSA key stays in this Mac's keychain, never in the repo.
 - Release notes from the tag message appear in Sparkle's update window.
-- **Proposed: in the first release.** If v1 ships without it, v1 users have no
-  way to hear about updates, and must replace the app by hand to get Sparkle at
-  all.
+- **In the first release** (decided 2026-12-26). If v1 shipped without it, v1
+  users would have no way to hear about updates. The update after v1 (subtitle
+  languages and conversion) is the test that Sparkle works.
 
 ### Later
 
@@ -231,27 +235,25 @@ Each is a short, throwaway experiment. Record the result here.
    (or a VM), to run the notarized `.dmg` end to end. This is the real
    acceptance test.
 
-## Open questions
+## Answered questions (2026-12-26)
 
-1. **Who gets it?** Roughly how many people, and are any on Intel Macs?
-   HAP Cutter's build is Apple Silicon only (arm64). A universal build doubles
-   the ffmpeg work.
-2. **Where do downloads live?** vdl's repo is private (`clembie/vdl`);
-   HAP Cutter's is public, and its appcast (GitHub Pages) and update zips
-   (GitHub Releases) rely on that. Sparkle's appcast
-   has to live there too, at a URL that doesn't change, since every installed
-   copy checks it. Options:
-   - GitHub releases: a private repo's releases are only visible to
-     collaborators, so it's either a public repo or a separate public releases
-     repo;
-   - any web host or shared drive, with publish-release.sh uploading there
-     instead.
-3. **What goes in the first release?** Proposed: ship what exists now
-   (downloads, details, .srt, queue) with the bundled tools, the tool updater
-   and Sparkle, then add subtitle languages and conversion as updates. The
-   bundled tools are the hard part, and recipients get value sooner. The
-   alternative is waiting until the features recipients need are in.
-4. **Licence:** MIT, like HAP Cutter?
+1. **Who gets it?** Three core testers, told about it directly. The repo will
+   be public by then, so others may find and use it: the first release has to
+   work for strangers (D6, and the README in the audit). **Apple Silicon only**
+   (arm64), like HAP Cutter.
+2. **Where do downloads live?** In the public `clembie/vdl` repo, like HAP
+   Cutter: the `.dmg` and `.zip` as GitHub Releases, the appcast in `docs/` on
+   GitHub Pages. No builds go out while the repo is private.
+3. **What goes in the first release?** As proposed: what exists now
+   (downloads, details, .srt, queue, log files) with the bundled tools, the
+   yt-dlp/deno updater and Sparkle. Subtitle languages and conversion come
+   after, as updates.
+4. **Licence:** MIT, like HAP Cutter. `LICENSE` added 2026-12-26.
+
+**The first release is also Sparkle's test.** Testers install v1 by hand; the
+next update (subtitle languages and conversion) has to reach them through
+Sparkle. That's why those features wait for an update rather than going into
+v1.
 
 ## Order
 

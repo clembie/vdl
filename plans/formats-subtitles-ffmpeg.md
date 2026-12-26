@@ -20,9 +20,10 @@ Update this section whenever a phase moves.
 - **Phase 0 is done (2026-12-26).** [`qa/log-and-details.html`](../qa/log-and-details.html)
   passed in full, including the optional `~/Library/Logs/VDL/` check. See
   "QA findings (2026-12-26)".
-- **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1
-  and 3. See [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is
-  part of that work. Phases 1 and 3 follow as updates to the released app.
+- **Next (decided 2026-12-26):** distribution before Phases 1 and 3. See
+  [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
+  that work. Phases 1 and 3 follow as the first update to the released app,
+  which also tests that Sparkle updates arrive.
 
 ## QA findings (2026-12-26)
 
