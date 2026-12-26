@@ -114,7 +114,8 @@ cat > "$WORK/licenses/FFmpeg-README.txt" <<EOF
 VDL bundles FFmpeg $FFMPEG_VERSION (https://ffmpeg.org) as the ffmpeg and ffprobe
 programs, licensed under the GNU LGPL v2.1 or later and built without GPL or
 non-free components. Source: https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz
-The exact build configuration is scripts/build-ffmpeg.sh in the VDL source.
+The exact build configuration is printed by "ffmpeg -buildconf" (the ffmpeg in
+VDL.app/Contents/Helpers), and is scripts/build-ffmpeg.sh in the VDL source.
 
 FFmpeg is statically linked with:
 - dav1d $DAV1D_VERSION (https://code.videolan.org/videolan/dav1d), BSD 2-Clause

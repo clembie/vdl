@@ -1,4 +1,4 @@
-.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release try-update
+.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release try-update icon
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -30,6 +30,12 @@ ffmpeg:
 
 tools:
 	./scripts/fetch-tools.sh
+
+# assets/AppIcon.png (used by build-app.sh) from design/AppIcon.svg. Needs
+# Homebrew's cairo and uv.
+icon:
+	DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib uv run -q --with cairosvg python -I -c \
+	  "import cairosvg; cairosvg.svg2png(url='design/AppIcon.svg', write_to='assets/AppIcon.png', output_width=1024, output_height=1024)"
 
 # build/VDL.app, ad-hoc signed, for this Mac.
 bundle:

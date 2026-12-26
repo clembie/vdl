@@ -24,7 +24,7 @@ Update this section whenever a phase moves.
   [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is part of
   that work. Phases 1 and 3 follow as the first update to the released app,
   which also tests that Sparkle updates arrive.
-- **Phase 2 built (2026-12-26),** awaiting QA in
+- **Phase 2 built and QA passed (2026-12-26),**
   [`qa/app-bundle-and-updates.html`](../qa/app-bundle-and-updates.html):
   `scripts/build-ffmpeg.sh` (`63adccc`) and ffmpeg in VDL.app (`c88d0a3`).
   The Tools row shows "AV1: hardware" or "AV1: software (dav1d)". The parts

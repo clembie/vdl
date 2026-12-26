@@ -30,6 +30,8 @@ Claude.
   `fetch-tools.sh` (pinned, checksummed yt-dlp folder build and deno),
   `build-app.sh` (assemble, sign; `--release` notarizes with the `hapcutter`
   profile and makes the zip and dmg). Output in `build/` (gitignored).
+- `design/AppIcon.svg` — the app icon's source (HAP Cutter's squircle and
+  colours); `make icon` renders `assets/AppIcon.png`, which build-app.sh uses.
 - `TODO.md` — known gaps and bugs; the backlog.
 - `plans/` — design plans, one markdown file per piece of work. Each opens with
   "Where things stand": keep it current when work moves.

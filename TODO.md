@@ -76,9 +76,10 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [x] Bundle ffmpeg: hap-cutter's build-ffmpeg.sh plus LAME for mp3 (and
       dav1d, HTTPS). `scripts/build-ffmpeg.sh`.
 - [x] build-app.sh / signing / .dmg from hap-cutter. `make release`.
-- [ ] App icon (`assets/AppIcon.png`, 1024x1024; build-app.sh already uses it).
-- [ ] Vimeo with the bundled yt-dlp's curl_cffi 0.17: `install.sh` pins
-      `<0.16` for pip installs. Untested with a real Vimeo link.
+- [x] App icon: `design/AppIcon.svg`, `make icon` renders `assets/AppIcon.png`.
+- [x] Vimeo with the bundled yt-dlp's curl_cffi 0.17 works (QA 2026-12-26).
+      `install.sh` still pins `<0.16` for pip installs of the CLI; worth
+      checking whether 0.17 works there too.
 - [ ] `make try-update` runs a copy of VDL.app with the same bundle ID, so it
       shares the real app's settings, including the last update check. Give
       it its own defaults domain if that gets confusing.

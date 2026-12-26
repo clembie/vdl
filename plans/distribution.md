@@ -47,10 +47,31 @@ Update this section whenever work moves.
     about 16 s).
   - `make release` produced `build/VDL 0.1.0.zip` and `build/VDL 0.1.0.dmg`
     (build 25), both notarized with the `hapcutter` profile and stapled.
-- **Next:** QA of the built app,
-  [`qa/app-bundle-and-updates.html`](../qa/app-bundle-and-updates.html). Then
-  spike 5 on the QA Tester account, D7 (Sparkle, the HAP Cutter way), D5 (the
-  pre-release audit), and the repo goes public.
+- **QA passed 2026-12-26:**
+  [`qa/app-bundle-and-updates.html`](../qa/app-bundle-and-updates.html), all
+  18 checks on build 25 from the dmg, including YouTube, MP3, a transcript, a
+  Vimeo login via Brave (the bundled curl_cffi 0.17 works), real yt-dlp and
+  deno updates, and "Use Built-in Versions". No keychain dialog appeared for
+  Brave's cookies; a tester whose keychain hasn't granted that yet probably
+  will see one.
+- **Spike 5, partly (2026-12-26):** the new `qatester` account on this Mac
+  ran the app with no prompts and downloaded from YouTube. It isn't a clean
+  Mac: the app was already in /Applications and the account uses the same
+  Apple ID. Good enough for now (the user's call); the internal testers'
+  Macs are the real test.
+- **Decided 2026-12-26: the internal testers get the binary now,** before
+  Sparkle and the audit, and "go from there". This changes the earlier plan
+  (first builds only when the repo went public). Until D7, VDL can't update
+  itself: testers install new builds by hand, and install the first
+  Sparkle build by hand too. yt-dlp and deno do update in the app.
+- **App icon (2026-12-26):** `design/AppIcon.svg` (HAP Cutter's squircle, grey
+  and ink; "VDL" above a flat download arrow in the razor blade's pink),
+  rendered to `assets/AppIcon.png` by `make icon`. The FFmpeg licence note now
+  points to `ffmpeg -buildconf`, since testers can't see the private repo.
+  Both go into the build handed to the testers (0.1.0, a later build number
+  than QA's 25; nothing else changed).
+- **Next:** D7 (Sparkle, the HAP Cutter way), then D5 (the pre-release audit),
+  then the repo goes public with D6 and D4.
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
@@ -359,7 +380,9 @@ v1.
 3. The bundled ffmpeg (Phase 2 of `formats-subtitles-ffmpeg.md`; needed for
    distribution regardless of conversion).
 4. D1, D2, D3: build the signed app with its tool updater.
-5. D7 (Sparkle), then spike 5 on a clean Mac.
+5. D7 (Sparkle), then spike 5 on a clean Mac. (2026-12-26: the internal
+   testers get the build from step 4 first; spike 5 was a same-Apple-ID
+   account, see "Where things stand".)
 6. D5 (including the pre-release audit), then make the repo public, then D6
    and D4: first release, with auto-update live.
 7. Back to subtitle languages and conversion, shipped as updates.
