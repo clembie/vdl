@@ -12,17 +12,20 @@ Update this section whenever work moves.
 - **Decided 2026-12-16:** how each tool gets updated (see Decisions). yt-dlp
   and deno update themselves; ffmpeg updates only with the app; the app
   updates through Sparkle.
+- **Decided 2026-12-25:** VDL and HAP Cutter are one suite of tools. VDL's
+  Sparkle setup copies HAP Cutter's, which has shipped since this plan was
+  written (see D7). It's a later task, listed in `TODO.md`.
 - **Not started.** Waiting on the last of Phase 0 of
   [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (its code is
   committed in `5cab7e4`; only [`qa/log-and-details.html`](../qa/log-and-details.html)
   is left) and on the open questions below.
 - **Already in place:**
+  - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
     (checked 2026-12-16);
   - HAP Cutter's `scripts/build-app.sh` and `scripts/publish-release.sh` to
     adapt.
 - **Not in place:**
-  - a git remote for vdl;
   - a LICENSE file;
   - a notarytool keychain profile for vdl (HAP Cutter's `hapcutter` profile
     may be reusable, since a profile holds Apple ID credentials, not anything
@@ -153,6 +156,15 @@ unstapled `.dmg`. Where it uploads depends on open question 2.
 
 ### D7. App updates with Sparkle
 
+Copy HAP Cutter's working setup (its `RELEASING.md`, "Reusing this setup in
+another app"): Sparkle 2.10.1 from `Package.swift`, a small
+`Sources/HapCutter/Updater.swift`, `build-app.sh` embedding
+`Sparkle.framework` without its XPC services (not needed by an app that isn't
+sandboxed) and signing it innermost first, and `publish-release.sh` signing the
+zip with `sign_update` and writing `docs/appcast.xml` for GitHub Pages. VDL gets
+its own key (`generate_keys --account vdl`): one key per app limits the damage
+if one leaks.
+
 - Sparkle (the standard Mac app updater) from its Swift package, embedded in
   `Contents/Frameworks` and signed by `build-app.sh` before the app.
 - **Check for Updates…** in the app menu, plus Sparkle's automatic daily check.
@@ -201,9 +213,9 @@ Each is a short, throwaway experiment. Record the result here.
    - check whether yt-dlp's updater verifies a signature on its checksums
      file, or only the checksums. If only the checksums, the app checks the
      signature itself before swapping the new copy in.
-4. **Sparkle in a SwiftPM-built app.** There's no Xcode project, so
-   `build-app.sh` has to embed and sign `Sparkle.framework` (including its XPC
-   services) by hand. Confirm an update installs from a test appcast.
+4. **Sparkle in a SwiftPM-built app.** Answered by HAP Cutter, which does
+   exactly this (see D7). Still confirm a VDL update installs from a test
+   appcast.
 5. **Clean-Mac test.** A new macOS user account with no Homebrew on its PATH
    (or a VM), to run the notarized `.dmg` end to end. This is the real
    acceptance test.
@@ -213,7 +225,9 @@ Each is a short, throwaway experiment. Record the result here.
 1. **Who gets it?** Roughly how many people, and are any on Intel Macs?
    HAP Cutter's build is Apple Silicon only (arm64). A universal build doubles
    the ffmpeg work.
-2. **Where do downloads live?** vdl has no git remote yet. Sparkle's appcast
+2. **Where do downloads live?** vdl's repo is private (`clembie/vdl`);
+   HAP Cutter's is public, and its appcast (GitHub Pages) and update zips
+   (GitHub Releases) rely on that. Sparkle's appcast
    has to live there too, at a URL that doesn't change, since every installed
    copy checks it. Options:
    - GitHub releases: a private repo's releases are only visible to
