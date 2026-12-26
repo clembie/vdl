@@ -9,16 +9,16 @@ inside the app.
 
 Update this section whenever a phase moves.
 
-- **Committed:** CLI batch downloads (`fca1832`), the Swift core with parity
-  tests (`19e14e8`), the SwiftUI app with its saved queue (`b74af9e`), and
-  Phase 0's code (`e5f3abe`, 2026-12-25): video details on add, the `.srt`
+- **Committed:** CLI batch downloads (`377deba`), the Swift core with parity
+  tests (`ea34536`), the SwiftUI app with its saved queue (`443b8e3`), and
+  Phase 0's code (`5cab7e4`, 2026-12-25): video details on add, the `.srt`
   option, the log bug fix (`--no-quiet`), a log file per download, and the
   clearer details line. `make test` passes (59 bash, 49 Swift tests).
 - **QA, 2026-12-25:** [`qa/details-and-srt.html`](../qa/details-and-srt.html)
   steps 1–7 done, all pass; step 8 (optional subtitle data) not done. Its one
-  bug, the near-empty log, is fixed in `e5f3abe`.
+  bug, the near-empty log, is fixed in `5cab7e4`.
 - **Now:** user runs [`qa/log-and-details.html`](../qa/log-and-details.html)
-  against `e5f3abe` (the log file, Copy Log, and the details line). That
+  against `5cab7e4` (the log file, Copy Log, and the details line). That
   closes Phase 0.
 - **Next (proposed 2026-12-16, not yet agreed):** distribution before Phases 1
   and 3. See [`distribution.md`](distribution.md). Phase 2 (bundled ffmpeg) is
@@ -168,7 +168,7 @@ prompt, Vimeo password field, managing yt-dlp, signed .app) stay in `TODO.md`.
 4. Fix whatever QA turns up, then commit the details/.srt work, the log file
    and the details line.
 
-Steps 1–4 done 2026-12-25 (`e5f3abe`). As built:
+Steps 1–4 done 2026-12-25 (`5cab7e4`). As built:
 
 - The log file starts with the yt-dlp command as a shell line (any
   `--video-password` value shown as `'<hidden>'`) and ends with "— saved …",

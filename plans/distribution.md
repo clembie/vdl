@@ -14,7 +14,7 @@ Update this section whenever work moves.
   updates through Sparkle.
 - **Not started.** Waiting on the last of Phase 0 of
   [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) (its code is
-  committed in `e5f3abe`; only [`qa/log-and-details.html`](../qa/log-and-details.html)
+  committed in `5cab7e4`; only [`qa/log-and-details.html`](../qa/log-and-details.html)
   is left) and on the open questions below.
 - **Already in place:**
   - a valid "Developer ID Application" certificate in this Mac's keychain
