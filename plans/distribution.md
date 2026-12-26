@@ -11,7 +11,7 @@ Update this section whenever work moves.
 
 - **Decided 2026-12-16:** how each tool gets updated (see Decisions). yt-dlp
   and deno update themselves; ffmpeg updates only with the app; the app
-  updates through Sparkle.
+  updates through Sparkle. (yt-dlp amended 2026-12-26, see below.)
 - **Decided 2026-12-26:** the repo stays private until a pre-release audit
   passes (D5), the HAP Cutter way: it went public only once Sparkle worked and
   its licences, bundled software included, were squared away. Sparkle's feed
@@ -28,10 +28,11 @@ Update this section whenever work moves.
   holding yt-dlp and deno was notarized (Accepted, no issues) and ran both,
   including updated copies. Spike 4 is answered by HAP Cutter; spike 5 waits
   for a vanilla QA Tester account the user will create.
-- **Needs a decision:** how yt-dlp updates. Its folder build is the only fast
-  one, and it can't update itself, so the app would download and check new
-  versions itself (proposed change to D2, below).
-- **Next, once decided:** the bundled ffmpeg (Phase 2 of
+- **Decided 2026-12-26: yt-dlp's folder build, updated by the app.** The
+  single-file build would add 8.5 s to every yt-dlp run (about 17 s per link);
+  the folder build can't run `yt-dlp -U`, so the app downloads new versions
+  and checks their SHA-256 itself (D2). deno keeps `deno upgrade`.
+- **Next:** the bundled ffmpeg (Phase 2 of
   [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md)), then D1–D3.
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
@@ -56,7 +57,7 @@ recipient's Mac neither exists, so the app must carry its own tools.
 | Tool | Why it's needed | How |
 |---|---|---|
 | ffmpeg + ffprobe | Merging video and audio, embedding subtitles, MP3, later conversion | Already planned: Phase 2 of `formats-subtitles-ffmpeg.md` (LGPL build from HAP Cutter's script, plus dav1d and LAME) |
-| yt-dlp | Downloading | yt-dlp's standalone macOS build, plus in-app updates |
+| yt-dlp | Downloading | yt-dlp's standalone macOS folder build (`yt-dlp_macos.zip`), plus in-app updates |
 | A JavaScript runtime | YouTube now serves JavaScript challenges; yt-dlp solves them with an external runtime. The 2026-10-31 run's log shows "Solving JS challenges using deno". Without one, YouTube downloads fail or lose formats | Bundle deno (or another runtime yt-dlp supports) and pass it with `--js-runtimes deno:PATH` |
 
 **yt-dlp has to update faster than the app.** It breaks whenever YouTube
@@ -70,7 +71,7 @@ bundled copy is the fallback for first launch and offline use.
 
 | Piece | Updated by | Why |
 |---|---|---|
-| yt-dlp | The app, using yt-dlp's own updater (`yt-dlp -U`) | Breaks when sites change, often within weeks. Essential. |
+| yt-dlp | The app: it downloads yt-dlp's official folder build from its GitHub release and checks the SHA-256, the same check `yt-dlp -U` makes (amended 2026-12-26, was `yt-dlp -U`) | Breaks when sites change, often within weeks. Essential. The folder build starts in 0.2 s against the single file's 8.5 s, but can't update itself (spike 1). |
 | deno | The app, using deno's own updater (`deno upgrade`) | Rarely needed, but a new yt-dlp may require a newer deno than the app shipped with, which would break YouTube until the next app release. Same mechanism as yt-dlp, so cheap insurance. |
 | ffmpeg + ffprobe | App releases only | ffmpeg.org publishes no official Mac builds. Ours is a custom build (LGPL, dav1d, LAME), so updating it means building and publishing it ourselves, which is an app release anyway. Third-party builds differ in licence, codecs and signing, and some are Intel-only. Site changes don't affect ffmpeg, so nothing is urgent. |
 | The app (and the ffmpeg in it) | Sparkle | Without an app updater, recipients drift onto old versions and old ffmpeg. In the first release (decided 2026-12-26, see "Answered questions"). |
@@ -112,13 +113,14 @@ downloads and runs code is a security risk.
 - **First launch:** copy the bundled `yt-dlp` and `deno` into
   `~/Library/Application Support/VDL/bin/`. The copies inside the app can't be
   changed without breaking its signature.
-- **Updating** (yt-dlp part proposed 2026-12-26, replacing `yt-dlp -U`; see
+- **Updating** (yt-dlp part decided 2026-12-26, replacing `yt-dlp -U`; see
   spike 1):
   - **yt-dlp:** the app updates the folder build itself. It reads the latest
     release from yt-dlp's GitHub, downloads `yt-dlp_macos.zip` and
     `SHA2-256SUMS`, checks the zip's SHA-256, which is the same check
     `yt-dlp -U` makes, unpacks it with `ditto` into a new versioned folder,
-    runs `--version`, then switches to it. Checking the GPG signature on
+    runs `--version`, then switches to it, keeping the previous folder.
+    Checking the GPG signature on
     `SHA2-256SUMS` as well would go beyond what yt-dlp's own updater does;
     optional.
   - **deno:** `deno upgrade` on its copy, then check that the result is still
@@ -136,7 +138,10 @@ downloads and runs code is a security risk.
     one.
 - **Tests:** the update decisions (when to update, rollback, choosing which
   copy to use) live in `VDLCore` and run against stub tools, offline, like
-  the rest of `make test`.
+  the rest of `make test`. So does the yt-dlp download: a stub release (a
+  local JSON file, zip and checksum file read through `file://` URLs)
+  covers a good update, a checksum mismatch, a broken zip and a new copy
+  that fails `--version`.
 
 ### D3. Build, sign, notarize
 
@@ -305,9 +310,10 @@ issues, stapled; `spctl` says "Notarized Developer ID".
      flag, so Gatekeeper doesn't block them;
    - yt-dlp's updater checks only the SHA-256 from `SHA2-256SUMS`
      (`yt_dlp/update.py`), not the GPG signature.
-   - **Consequence:** the folder build means the app updates yt-dlp itself
-     (proposed change in D2). The single-file build would keep `yt-dlp -U`,
-     but every details lookup and every download would start 8.5 s later.
+   - **Consequence:** the folder build means the app updates yt-dlp itself.
+     The single-file build would keep `yt-dlp -U`, but every details lookup
+     and every download would start 8.5 s later. **Decided 2026-12-26: the
+     folder build** (D2).
 
 ## Answered questions (2026-12-26)
 
