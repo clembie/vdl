@@ -1,14 +1,40 @@
 # Backlog
 
-Larger planned work lives in `plans/`; the current one is
-`plans/formats-subtitles-ffmpeg.md` (output formats, subtitle languages,
-bundled ffmpeg). Manual test checklists are in `qa/`.
+Larger planned work lives in `plans/`. The current one is
+`plans/distribution.md` (getting VDL.app to testers and making the repo
+public); after it, `plans/formats-subtitles-ffmpeg.md` (subtitle languages
+and output formats, shipped as the first Sparkle update). Manual test
+checklists are in `qa/`.
+
+## Going public (plans/distribution.md, D5, D6, D4)
+
+Testers have build 30 (2026-12-26). It updates itself once the feed exists,
+and the feed needs a public repo.
+
+Before the repo goes public (the pre-release audit, D5):
+- [ ] Every bundled binary's licence and notice is in the app, with source
+      offers where the licence asks (LGPL FFmpeg and LAME).
+- [ ] FFmpeg's build flags match the claims: no GPL or nonfree parts.
+- [ ] Git history: no secrets or personal data (test links, cookies,
+      passwords, `sandbox/` contents, keychain or notary details).
+- [ ] README, LICENSE, RELEASING.md and CHANGELOG.md read well for outside
+      readers.
+
+Then:
+- [ ] Make the repo public; turn on GitHub Pages (`main`, `/docs`).
+- [ ] First run for someone who isn't the developer (D6): say before the first
+      Brave/Chrome cookie use that macOS will ask for keychain access; Safari
+      needs Full Disk Access (explain, with a button to the settings pane); a
+      "Getting started" in the README.
+- [ ] First release with `publish-release.sh` (D4): 0.1.0 as testers have it,
+      so the feed exists. The update after it (subtitle languages, conversion)
+      is the test that testers' copies update.
 
 The skill split its work between the script and Claude: `vdl` downloads, and
 SKILL.md told Claude to check size first, verify the file with ffprobe, and
 warn about AV1. As a standalone tool, those steps need to move into the script.
 
-## Bring the skill's workflow into the script
+## Bring the skill's workflow into the script (CLI)
 
 - [ ] **Post-download report.** After a video download, run ffprobe on the
       file(s) yt-dlp actually wrote (use `--print after_move:filepath`) and
@@ -36,7 +62,8 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
       `--write-auto-subs` that pulls every auto-translation. Options: list
       `en,en-orig,en-US,en-GB,en-CA,en-AU` explicitly, or have the app pass
       the exact track from the details.
-- [ ] Choice of subtitle language, and a way to turn embedding off.
+- [ ] Choice of subtitle language, and a way to turn embedding off. Phase 1 of
+      `plans/formats-subtitles-ffmpeg.md`.
 
 ## Mac app (Swift, same layout as ../hap-cutter)
 
@@ -53,13 +80,14 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
       short pause before the first download, a "review before downloading"
       setting, or letting a finished or failed row change options and
       download again.
-- [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent.
+- [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent. Ask
+      inline when a link needs one, and pass it to yt-dlp in a private config
+      file, not argv.
 - [ ] Playlist links download only the one video (DownloadOptions.wholePlaylist
-      is never set); comes with the playlist prompt below.
+      is never set). The details already give `playlistCount` for a playlist
+      link: ask "this video or all N?" and set wholePlaylist.
 - [x] Metadata on add via `yt-dlp -J`: title, thumbnail, duration, available
       heights, subtitles, size estimate.
-- [ ] Playlist prompt: the details already give `playlistCount` for a
-      playlist link; ask "this video or all N?" and set wholePlaylist.
 - [x] Size estimates are from the formats list, not yt-dlp's own selection;
       check them against real downloads. (QA 2026-12-25: within 1% on five
       downloads. `VideoInfo.pick` follows the selector's branches; the details
@@ -67,7 +95,6 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [x] Log file per download in `~/Library/Logs/VDL/` (`sandbox/logs/` with
       `make app`), and the in-app log was nearly empty: `--print` implies
       `--quiet`, so the app passes `--no-quiet`.
-- [ ] Inline Vimeo password prompt; pass it via a private config file, not argv.
 - [x] Manage yt-dlp: download the standalone build into Application Support,
       verify checksums, offer updates. (2026-12-26: `ToolUpdater`, yt-dlp's
       folder build and deno; the build includes curl_cffi 0.17.)
@@ -78,23 +105,14 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
 - [x] build-app.sh / signing / .dmg from hap-cutter. `make release`.
 - [x] App icon: `design/AppIcon.svg`, `make icon` renders `assets/AppIcon.png`.
 - [x] Vimeo with the bundled yt-dlp's curl_cffi 0.17 works (QA 2026-12-26).
-      `install.sh` still pins `<0.16` for pip installs of the CLI; worth
-      checking whether 0.17 works there too.
+- [ ] `install.sh` still pins `curl_cffi<0.16` for pip installs of the CLI;
+      check whether 0.17 works there too, as it does in the app.
 - [ ] `make try-update` runs a copy of VDL.app with the same bundle ID, so it
       shares the real app's settings, including the last update check. Give
       it its own defaults domain if that gets confusing.
-- [x] **App updates with Sparkle, the way HAP Cutter does it** (built
-      2026-12-26: RELEASING.md, `make try-sparkle`; the feed goes live with
-      the public repo). Originally: (decided 2026-12-25; later, after the
-      signed build). VDL and HAP Cutter are one
-      suite, so copy its setup: ../hap-cutter's `Package.swift` (Sparkle
-      2.10.1), `Sources/HapCutter/Updater.swift`, the Sparkle parts of
-      `scripts/build-app.sh` and `scripts/publish-release.sh`, and
-      `RELEASING.md`'s "Reusing this setup in another app": its own EdDSA key
-      (`generate_keys --account vdl`), the appcast in `docs/` on GitHub Pages.
-      Pages and anonymous release downloads need a public repo (HAP Cutter's
-      is); vdl's stays private until the pre-release audit in
-      `plans/distribution.md` (D5) passes. See D7 there.
+- [x] App updates with Sparkle, the way HAP Cutter does it (2026-12-26, QA
+      passed; RELEASING.md, `make try-sparkle`). The feed goes live with the
+      public repo; see "Going public" above.
 - [ ] Combine per-stream progress (video then audio) into one bar; needs the
       format sizes from `-J`.
 - [ ] Cancelling terminates yt-dlp but not an ffmpeg child it started
