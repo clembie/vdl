@@ -68,11 +68,20 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
       `make app`), and the in-app log was nearly empty: `--print` implies
       `--quiet`, so the app passes `--no-quiet`.
 - [ ] Inline Vimeo password prompt; pass it via a private config file, not argv.
-- [ ] Manage yt-dlp: download the standalone build into Application Support,
-      verify checksums, offer updates; "use my own yt-dlp" setting. Check
-      whether that build includes curl_cffi (Vimeo).
-- [ ] Bundle ffmpeg: hap-cutter's build-ffmpeg.sh plus LAME for mp3.
-- [ ] build-app.sh / signing / .dmg from hap-cutter.
+- [x] Manage yt-dlp: download the standalone build into Application Support,
+      verify checksums, offer updates. (2026-12-26: `ToolUpdater`, yt-dlp's
+      folder build and deno; the build includes curl_cffi 0.17.)
+- [ ] "Use my own yt-dlp" setting: `Tools.customDirectory` exists but has no
+      UI.
+- [x] Bundle ffmpeg: hap-cutter's build-ffmpeg.sh plus LAME for mp3 (and
+      dav1d, HTTPS). `scripts/build-ffmpeg.sh`.
+- [x] build-app.sh / signing / .dmg from hap-cutter. `make release`.
+- [ ] App icon (`assets/AppIcon.png`, 1024x1024; build-app.sh already uses it).
+- [ ] Vimeo with the bundled yt-dlp's curl_cffi 0.17: `install.sh` pins
+      `<0.16` for pip installs. Untested with a real Vimeo link.
+- [ ] `make try-update` runs a copy of VDL.app with the same bundle ID, so it
+      shares the real app's settings, including the last update check. Give
+      it its own defaults domain if that gets confusing.
 - [ ] **App updates with Sparkle, the way HAP Cutter does it** (decided
       2026-12-25; later, after the signed build). VDL and HAP Cutter are one
       suite, so copy its setup: ../hap-cutter's `Package.swift` (Sparkle

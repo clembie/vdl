@@ -32,8 +32,25 @@ Update this section whenever work moves.
   single-file build would add 8.5 s to every yt-dlp run (about 17 s per link);
   the folder build can't run `yt-dlp -U`, so the app downloads new versions
   and checks their SHA-256 itself (D2). deno keeps `deno upgrade`.
-- **Next:** the bundled ffmpeg (Phase 2 of
-  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md)), then D1–D3.
+- **Built 2026-12-26: D1–D3 and a signed, notarized build.**
+  - `scripts/build-ffmpeg.sh` (`63adccc`): ffmpeg 9.0.2, LGPL, dav1d, LAME,
+    HTTPS. Phase 2 of [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md).
+  - `scripts/fetch-tools.sh` and `scripts/build-app.sh` (`c88d0a3`): VDL.app
+    with yt-dlp 2026.12.12 (folder build, in `Contents/Resources`), deno 2.9.10
+    (Deno's own signature) and ffmpeg/ffprobe (in `Contents/Helpers`), plus
+    `Contents/Resources/Licenses` (Help › Licences).
+  - `ToolLocator` and `ToolUpdater` in VDLCore: checksummed yt-dlp updates,
+    `deno upgrade` with a team-ID check, both into Application Support with a
+    `current` link and one previous version kept. The Tools row has "Update
+    automatically" (daily), "Check Now" and "Use Built-in Versions". Tested
+    offline against a fake release, and once for real (both tools updated in
+    about 16 s).
+  - `make release` produced `build/VDL 0.1.0.zip` and `build/VDL 0.1.0.dmg`
+    (build 25), both notarized with the `hapcutter` profile and stapled.
+- **Next:** QA of the built app,
+  [`qa/app-bundle-and-updates.html`](../qa/app-bundle-and-updates.html). Then
+  spike 5 on the QA Tester account, D7 (Sparkle, the HAP Cutter way), D5 (the
+  pre-release audit), and the repo goes public.
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
@@ -41,10 +58,9 @@ Update this section whenever work moves.
   - HAP Cutter's `scripts/build-app.sh` and `scripts/publish-release.sh` to
     adapt.
   - `LICENSE` (MIT, 2026-12-26).
-- **Not in place:**
-  - a notarytool keychain profile for vdl (HAP Cutter's `hapcutter` profile
-    may be reusable, since a profile holds Apple ID credentials, not anything
-    app-specific).
+  - The `hapcutter` notarytool profile works for VDL too (used for the spikes
+    and the 0.1.0 build); `build-app.sh` takes `VDL_NOTARY_PROFILE` to change
+    it.
 
 ## Context
 

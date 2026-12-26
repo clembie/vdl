@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QA: VDL.app with its own tools, and tool updates</title>
+<style>
+  /* One reading column; each check is a bordered step with an "Expect" line and a notes box. */
+  :root {
+    --bg:#f8f8f6; --fg:#1c1d1f; --muted:#696b70; --line:#dcdcd6; --accent:#1f6a73; --code:#ecece7; --warn:#9a5b00;
+    --font: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, Menlo, "SF Mono", monospace;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --bg:#17181a; --fg:#ebebec; --muted:#9b9da2; --line:#34353a; --accent:#6cc4cc; --code:#25262a; --warn:#e3a54a; color-scheme: dark; } }
+  :root[data-theme="dark"] {
+    --bg:#17181a; --fg:#ebebec; --muted:#9b9da2; --line:#34353a; --accent:#6cc4cc; --code:#25262a; --warn:#e3a54a; color-scheme: dark; }
+  body { background:var(--bg); color:var(--fg); font:15px/1.5 var(--font); max-width:48rem; margin:0 auto;
+         padding-block:2rem 4rem; padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size:1.4rem; margin:0 0 .2rem; text-wrap:balance; }
+  h2 { font-size:1.05rem; margin-top:2.2rem; border-bottom:1px solid var(--line); padding-bottom:.3rem; text-wrap:balance; }
+  p, li { max-width:65ch; }
+  a { color:var(--accent); }
+  .meta { color:var(--muted); font-size:.9rem; margin:0; }
+  .progress { color:var(--muted); font-size:.9rem; font-variant-numeric:tabular-nums; }
+  code { background:var(--code); padding:.1em .35em; border-radius:4px; font:.86em var(--mono); overflow-wrap:anywhere; }
+  pre { background:var(--code); padding:.7rem .9rem; border-radius:6px; overflow-x:auto; font:.84em/1.45 var(--mono); }
+  pre code { background:none; padding:0; overflow-wrap:normal; }
+  table { border-collapse:collapse; font-size:.92rem; }
+  td, th { text-align:left; padding:.25rem .8rem .25rem 0; vertical-align:top; border-bottom:1px solid var(--line); }
+  .tablewrap { overflow-x:auto; }
+  ol.steps { list-style:none; padding:0; margin:0; display:grid; gap:.6rem; }
+  ol.steps > li { border:1px solid var(--line); border-radius:8px; padding:.7rem .9rem; display:grid; gap:.35rem; min-width:0; max-width:none; }
+  ol.steps > li > label { display:flex; gap:.6rem; align-items:baseline; font-weight:600; cursor:pointer; }
+  ol.steps > li > label .num { color:var(--muted); font-weight:400; font-variant-numeric:tabular-nums; min-width:2.2em; }
+  ol.steps > li.done { opacity:.6; }
+  ol.steps > li.done:focus-within { opacity:1; }
+  .expect::before { content:"Expect: "; color:var(--accent); font-weight:600; }
+  .note { color:var(--warn); }
+  input[type=checkbox] { accent-color:var(--accent); width:1rem; height:1rem; flex:none; transform:translateY(2px); }
+  textarea, input[type=text] { width:100%; box-sizing:border-box; background:var(--bg); color:var(--fg); border:1px solid var(--line);
+    border-radius:6px; padding:.45rem .55rem; font:inherit; font-size:.92rem; }
+  textarea { min-height:2.6rem; resize:vertical; }
+  textarea::placeholder, input::placeholder { color:var(--muted); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .actions { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; margin-top:1rem; }
+  button { font:inherit; font-size:.92rem; padding:.4rem .9rem; border-radius:6px; border:1px solid var(--line); background:var(--code); color:var(--fg); cursor:pointer; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600; }
+  #status { color:var(--muted); font-size:.9rem; }
+  #report { margin-top:.8rem; min-height:10rem; font:.84em/1.45 var(--mono); }
+</style>
+</head>
+<body>
+
+<h1>QA: VDL.app with its own tools, and tool updates</h1>
+<p class="meta">Distribution D1–D3 of <a href="../plans/distribution.md">plans/distribution.md</a> ·
+  test <code>build/VDL 0.1.0.dmg</code> (build 25, from commit <code>c88d0a3</code>, signed and notarized) · written 2026-12-26 ·
+  ticks and notes are saved in this browser only</p>
+<p class="progress" id="progress"></p>
+
+<p>What's being tested: VDL as a real Mac app, no longer run from the repo. It carries its own <strong>yt-dlp</strong> (the folder build),
+  <strong>deno</strong> (solves YouTube's JavaScript challenges) and <strong>ffmpeg</strong> (built from source with dav1d for AV1 and LAME for MP3),
+  so it needs nothing from Homebrew. It checks once a day, between downloads, for new yt-dlp and deno releases and installs them into
+  <code>~/Library/Application Support/VDL/bin/</code>; the copies inside the app never change.</p>
+<p class="note">Two things to know first. The installed app shares its download list (<code>queue.json</code>) and log folder with
+  <code>make app</code>'s non-sandbox runs, so last round's rows may appear; Clear Finished. Its settings are separate, so they start at the
+  defaults (Save to: Downloads, Editing-friendly on).</p>
+
+<h2>Setup</h2>
+<ol class="steps" data-section="Setup">
+  <li data-id="setup-1"><label><input type="checkbox"><span class="num">S1</span> Install from the disk image</label>
+    <div>In Finder, open <code>build/VDL 0.1.0.dmg</code> in the repo and drag <strong>VDL</strong> onto <strong>Applications</strong>. Eject the disk image.</div>
+    <div class="expect">The disk image opens without a warning. It shows VDL next to an Applications shortcut.</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="setup-2"><label><input type="checkbox"><span class="num">S2</span> Quit the repo copy</label>
+    <div>If <code>make app</code> is running, quit it, so you don't confuse the two.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>1. First launch</h2>
+<ol class="steps" data-section="1. First launch">
+  <li data-id="1a"><label><input type="checkbox"><span class="num">1a</span> It opens</label>
+    <div>Open VDL from Applications.</div>
+    <div class="expect">It opens. At most, macOS asks once whether to open an app downloaded from the internet. No "unidentified developer" or "damaged" message.</div>
+    <textarea placeholder="Any dialog, word for word"></textarea></li>
+  <li data-id="1b"><label><input type="checkbox"><span class="num">1b</span> The Tools row</label>
+    <div>Look at the Tools row at the bottom of the window.</div>
+    <div class="expect">"yt-dlp 2026.12.12 (built in) · deno 2.9.10 (built in) · ffmpeg 9.0.2 (built in) · AV1: hardware", with
+      <strong>Update automatically</strong> ticked, <strong>Check Now</strong> and a ⋯ menu. A few seconds after launch, the line under it says
+      "Up to date". If yt-dlp or deno published a release overnight, it says "… updated to …" instead, and the top line says "(updated)" for that tool. Both are a pass.</div>
+    <div class="note">Hovering over the top line shows each tool's full path.</div>
+    <textarea placeholder="Both lines, word for word"></textarea></li>
+</ol>
+
+<h2>2. Downloads with the built-in tools</h2>
+<p>Save to a new folder, <code>sandbox/downloads/app-qa</code>. YouTube was refusing this Mac with a bot check late last night after many
+  test requests; if it still does, set Logins to <strong>Brave</strong> and note it.</p>
+<ol class="steps" data-section="2. Downloads">
+  <li data-id="2a"><label><input type="checkbox"><span class="num">2a</span> A video, Editing-friendly</label>
+    <div>Add <code>https://www.youtube.com/watch?v=5MuIMqhT8DM</code> (Sleep).</div>
+    <div class="expect">Details appear, it downloads, and the row says "Saved ….mp4". About 128 MB.</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="2b"><label><input type="checkbox"><span class="num">2b</span> Its log uses the app's tools</label>
+    <div>Right-click the row, <strong>Show Log File</strong>, and open it.</div>
+    <div class="expect">The <code>$</code> line starts <code>/Applications/VDL.app/Contents/Resources/yt-dlp/yt-dlp_macos</code> and includes
+      <code>--ffmpeg-location /Applications/VDL.app/Contents/Helpers</code> and <code>--js-runtimes deno:/Applications/VDL.app/Contents/Helpers/deno</code>
+      (or the Application Support paths, if 1b showed an update). Further down: <code>[jsc:deno] Solving JS challenges using deno</code>, then
+      <code>[Merger]</code>. The file is in <code>~/Library/Logs/VDL/</code>.</div>
+    <textarea placeholder="Anything different; paste odd lines"></textarea></li>
+  <li data-id="2c"><label><input type="checkbox"><span class="num">2c</span> MP3, with the bundled ffmpeg's LAME</label>
+    <div>Switch Download to <strong>Audio</strong>, add Sleep again.</div>
+    <div class="expect">"Saved ….mp3".</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="2d"><label><input type="checkbox"><span class="num">2d</span> Transcript</label>
+    <div>Switch to <strong>Transcript</strong>, add Sleep again. Switch back to <strong>Video</strong> afterwards.</div>
+    <div class="expect">A .txt and an .srt.</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="2e"><label><input type="checkbox"><span class="num">2e</span> Browser logins from the new app</label>
+    <div>Add Giornata nera, <code>https://www.youtube.com/watch?v=1Nn9Mgh1Iyw</code>. When it says "Needs a login", click <strong>Retry with…</strong> Brave.</div>
+    <div class="expect">It downloads. macOS may first ask whether a program may use "Brave Safe Storage" from your keychain. yt-dlp reads
+      Brave's cookie key through Apple's <code>security</code> tool, so the dialog probably names <code>security</code>. If you allowed that
+      for <code>make app</code> before, there may be no dialog at all.</div>
+    <div class="note">Write down exactly what the keychain dialog said and which program it named: recipients will see the same.</div>
+    <textarea placeholder="The keychain dialog, word for word"></textarea></li>
+  <li data-id="2f"><label><input type="checkbox"><span class="num">2f</span> The files</label>
+    <div>In Terminal, in <code>sandbox/downloads/app-qa</code>:</div>
+    <pre><code>for f in *.mp4 *.mp3; do echo "$f: $(/Applications/VDL.app/Contents/Helpers/ffprobe -v error \
+  -show_entries stream=codec_name -of csv=p=0 "$f" | tr '\n' ' ')"; done</code></pre>
+    <div class="expect">Sleep .mp4: <code>h264 aac mov_text</code> (plus <code>bin_data</code>, the chapters). Sleep .mp3: <code>mp3</code>.
+      Giornata nera .mp4: <code>h264 aac</code>.</div>
+    <textarea placeholder="Paste the output"></textarea></li>
+  <li data-id="2g"><label><input type="checkbox"><span class="num">2g</span> Optional: Vimeo</label>
+    <div>If you have a Vimeo link you can watch in Brave, add it with Logins: <strong>Brave</strong> (or with its password, from the command line: not in the app yet).</div>
+    <div class="expect">It downloads. This is the first Vimeo test with the curl_cffi 0.17 inside yt-dlp's build (<code>install.sh</code> pins an older one).</div>
+    <textarea placeholder="Link type (public, private, password) and result"></textarea></li>
+</ol>
+
+<h2>3. Tool updates</h2>
+<ol class="steps" data-section="3. Tool updates">
+  <li data-id="3a"><label><input type="checkbox"><span class="num">3a</span> Check Now</label>
+    <div>Click <strong>Check Now</strong>.</div>
+    <div class="expect">A spinner for a few seconds, then "Up to date" (or an update, as in 1b).</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="3b"><label><input type="checkbox"><span class="num">3b</span> Watch a real update</label>
+    <div>Quit VDL. In Terminal, in the repo: <code>make try-update</code>. That runs a copy of the app that claims to have older yt-dlp and deno,
+      against folders in <code>sandbox/update-test</code>, so your real copies aren't touched. It shares the real app's settings, so if nothing happens
+      after a few seconds, click <strong>Check Now</strong>.</div>
+    <div class="expect">Within about 20 seconds: "yt-dlp updated to 2026.12.12 · deno updated to 2.9.10", and the top line says "(updated)" for both.
+      <code>sandbox/update-test/support/bin/</code> holds <code>yt-dlp/2026.12.12</code> and <code>deno/2.9.10</code>, each with a
+      <code>current</code> link.</div>
+    <textarea placeholder="Both Tools lines, word for word"></textarea></li>
+  <li data-id="3c"><label><input type="checkbox"><span class="num">3c</span> Use Built-in Versions</label>
+    <div>In the same window, open the ⋯ menu and choose <strong>Use Built-in Versions</strong>.</div>
+    <div class="expect">"Using the built-in yt-dlp and deno"; the top line says "(built in)" for both, with the older versions this copy claims
+      (2026.10.26 and 2.9.9). Then quit it (⌘Q) and press Ctrl-C in Terminal if needed.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>4. Licences and the app itself</h2>
+<ol class="steps" data-section="4. Licences">
+  <li data-id="4a"><label><input type="checkbox"><span class="num">4a</span> Help › Licences</label>
+    <div>In VDL, choose <strong>Help › Licences</strong>.</div>
+    <div class="expect">Finder opens a Licenses folder with 9 files: README, VDL, yt-dlp (2), deno, FFmpeg (2), dav1d, LAME.</div>
+    <textarea placeholder="Notes"></textarea></li>
+  <li data-id="4b"><label><input type="checkbox"><span class="num">4b</span> About VDL</label>
+    <div>Choose <strong>VDL › About VDL</strong>.</div>
+    <div class="expect">Version 0.1.0 (25). There's no icon yet: a generic one is expected.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>5. Optional: the QA Tester account (spike 5)</h2>
+<p>Only if you've made the vanilla account. This is the real acceptance test: no Homebrew, no developer tools, no keychain history.</p>
+<ol class="steps" data-section="5. Optional: clean account">
+  <li data-id="5a"><label><input type="checkbox"><span class="num">5a</span> Install and first launch</label>
+    <div>Copy <code>VDL 0.1.0.dmg</code> to the account through a channel that marks it as downloaded (AirDrop, or a download in Safari), so
+      Gatekeeper treats it as a real download. Install and open it.</div>
+    <div class="expect">One "downloaded from the internet" question, then it opens. The Tools row says "(built in)" for all three.</div>
+    <textarea placeholder="Every dialog, word for word"></textarea></li>
+  <li data-id="5b"><label><input type="checkbox"><span class="num">5b</span> A YouTube download</label>
+    <div>Add Sleep with the defaults.</div>
+    <div class="expect">It downloads and plays in QuickTime.</div>
+    <textarea placeholder="Notes"></textarea></li>
+</ol>
+
+<h2>Send the results</h2>
+<p>Copies every check's state and notes as text, ready to paste into the conversation.</p>
+<div class="actions">
+  <button class="primary" id="copy" type="button">Copy results</button>
+  <button id="clear" type="button">Clear all ticks and notes</button>
+  <span id="status" role="status"></span>
+</div>
+<textarea id="report" hidden readonly aria-label="Results"></textarea>
+
+<script>
+(function () {
+  const KEY = "vdl-qa:app-bundle-and-updates";
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} };
+
+  const steps = Array.from(document.querySelectorAll("ol.steps > li"));
+
+  function progress() {
+    const done = steps.filter(li => li.querySelector("input[type=checkbox]").checked).length;
+    document.getElementById("progress").textContent = done + " of " + steps.length + " checks done";
+  }
+
+  steps.forEach(li => {
+    const id = li.dataset.id, box = li.querySelector("input[type=checkbox]"), notes = li.querySelector("textarea");
+    const s = saved[id] || {};
+    box.checked = !!s.done; notes.value = s.notes || "";
+    li.classList.toggle("done", box.checked);
+    box.addEventListener("change", () => {
+      saved[id] = Object.assign(saved[id] || {}, { done: box.checked });
+      li.classList.toggle("done", box.checked); store(); progress();
+    });
+    notes.addEventListener("input", () => { saved[id] = Object.assign(saved[id] || {}, { notes: notes.value }); store(); });
+  });
+  progress();
+
+  function report() {
+    const lines = ["QA: VDL.app with its own tools, and tool updates (qa/app-bundle-and-updates.html), " + new Date().toISOString().slice(0, 10)];
+    let section = "";
+    steps.forEach(li => {
+      const sec = li.parentElement.dataset.section;
+      if (sec !== section) { section = sec; lines.push("", "## " + sec); }
+      const title = li.querySelector("label").textContent.replace(/\s+/g, " ").trim();
+      const notes = li.querySelector("textarea").value.trim();
+      lines.push("- [" + (li.querySelector("input").checked ? "x" : " ") + "] " + title);
+      if (notes) notes.split("\n").forEach(n => lines.push("    " + n));
+    });
+    return lines.join("\n");
+  }
+
+  const status = document.getElementById("status"), out = document.getElementById("report");
+  document.getElementById("copy").addEventListener("click", () => {
+    const text = report();
+    out.value = text;
+    const fallback = () => { out.hidden = false; out.focus(); out.select(); status.textContent = "Couldn't copy automatically. The results are selected below: press ⌘C."; };
+    try {
+      navigator.clipboard.writeText(text).then(() => { out.hidden = true; status.textContent = "Copied. Paste it into the conversation."; }, fallback);
+    } catch (e) { fallback(); }
+  });
+
+  let armed = false;
+  const clearBtn = document.getElementById("clear");
+  clearBtn.addEventListener("click", () => {
+    if (!armed) { armed = true; clearBtn.textContent = "Click again to clear everything"; setTimeout(() => { armed = false; clearBtn.textContent = "Clear all ticks and notes"; }, 4000); return; }
+    saved = {}; store();
+    steps.forEach(li => { li.querySelector("input").checked = false; li.querySelector("textarea").value = ""; li.classList.remove("done"); });
+    armed = false; clearBtn.textContent = "Clear all ticks and notes"; status.textContent = "Cleared."; progress();
+  });
+})();
+</script>
+</body>
+</html>

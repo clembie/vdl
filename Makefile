@@ -1,4 +1,4 @@
-.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release
+.PHONY: install hooks test test-sh test-swift lint try app ffmpeg tools bundle release try-update
 
 SHELL := /bin/bash
 SANDBOX := sandbox
@@ -38,6 +38,19 @@ bundle:
 # Signed with Developer ID, notarized and stapled: build/VDL <version>.zip and .dmg.
 release:
 	./scripts/build-app.sh --release
+
+# Watch VDL.app update its tools for real, without touching the real copies:
+# a copy of build/VDL.app that claims older yt-dlp and deno, run against
+# sandbox/update-test. Use Check Now if the daily check has already run.
+UPDATE_TEST := $(SANDBOX)/update-test
+try-update:
+	@test -d build/VDL.app || { echo "no build/VDL.app: run make bundle (or make release) first"; exit 1; }
+	rm -rf $(UPDATE_TEST) && mkdir -p $(UPDATE_TEST)/support $(UPDATE_TEST)/logs
+	ditto build/VDL.app $(UPDATE_TEST)/VDL.app
+	echo '{"yt-dlp": "2026.10.26", "deno": "2.9.9", "ffmpeg": "9.0.2"}' > $(UPDATE_TEST)/VDL.app/Contents/Resources/tool-versions.json
+	codesign --force --sign - $(UPDATE_TEST)/VDL.app
+	VDL_SUPPORT_DIR="$(CURDIR)/$(UPDATE_TEST)/support" VDL_QUEUE_FILE="$(CURDIR)/$(UPDATE_TEST)/queue.json" \
+	  VDL_LOG_DIR="$(CURDIR)/$(UPDATE_TEST)/logs" $(UPDATE_TEST)/VDL.app/Contents/MacOS/VDL
 
 # The Mac app, built and run from the repo (real yt-dlp, real network). Each
 # download's log goes to sandbox/logs, not ~/Library/Logs/VDL.
