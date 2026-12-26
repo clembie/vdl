@@ -24,9 +24,15 @@ Update this section whenever work moves.
   three testers but a public repo, Apple Silicon only, first release as
   proposed with Sparkle, MIT. First builds go out when the repo goes public,
   and the following feature update tests Sparkle.
-- **Not started.** Phase 0 of
-  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md) is done
-  (2026-12-26). **Next: spikes 1–3** (spike 4 is answered by HAP Cutter).
+- **Spikes 1–3 done (2026-12-26),** see "Spike results". A throwaway app
+  holding yt-dlp and deno was notarized (Accepted, no issues) and ran both,
+  including updated copies. Spike 4 is answered by HAP Cutter; spike 5 waits
+  for a vanilla QA Tester account the user will create.
+- **Needs a decision:** how yt-dlp updates. Its folder build is the only fast
+  one, and it can't update itself, so the app would download and check new
+  versions itself (proposed change to D2, below).
+- **Next, once decided:** the bundled ffmpeg (Phase 2 of
+  [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md)), then D1–D3.
 - **Already in place:**
   - a private GitHub repo, `clembie/vdl` (2026-12-25);
   - a valid "Developer ID Application" certificate in this Mac's keychain
@@ -76,8 +82,21 @@ downloads and runs code is a security risk.
 
 ### D1. Bundle the tools
 
-- `Contents/Helpers`: `ffmpeg`, `ffprobe`, `yt-dlp`, `deno`. Each is signed
-  separately with the hardened runtime before the app is signed.
+- `Contents/Helpers`: `ffmpeg`, `ffprobe`, `deno`. ffmpeg and ffprobe are
+  signed with our identity and the hardened runtime before the app is signed.
+  **deno keeps Deno's own Developer ID signature** (team `2H4KBF436B`, hardened,
+  with its JIT entitlements): notarization accepts it, and `deno upgrade`
+  produces a binary signed the same way.
+- `Contents/Resources/yt-dlp/`: yt-dlp's folder build (`yt-dlp_macos.zip`).
+  It mixes code with data files (certificates, Python modules), which codesign
+  refuses in `Contents/Helpers`; in `Resources` they're sealed as resources.
+  `build-app.sh` has to:
+  - rebuild `_internal/Python.framework` as a real framework (the zip holds
+    three identical copies of `Python` and no symlinks): keep
+    `Versions/3.15`, symlink `Versions/Current`, `Python` and `Resources`;
+  - sign every Mach-O file with our identity, the hardened runtime and a
+    timestamp, then the framework as a bundle, then the app.
+  No entitlements are needed, for the app or for yt-dlp.
 - `Tools` order:
   - yt-dlp and deno: the updatable copies in Application Support (D2), then
     `Contents/Helpers`, then Homebrew (for `make app`);
@@ -93,9 +112,17 @@ downloads and runs code is a security risk.
 - **First launch:** copy the bundled `yt-dlp` and `deno` into
   `~/Library/Application Support/VDL/bin/`. The copies inside the app can't be
   changed without breaking its signature.
-- **Updating:** run each tool's own updater on its copy: `yt-dlp -U` (fetches
-  the standalone build from yt-dlp's GitHub releases and checks it against the
-  release's checksums) and `deno upgrade`.
+- **Updating** (yt-dlp part proposed 2026-12-26, replacing `yt-dlp -U`; see
+  spike 1):
+  - **yt-dlp:** the app updates the folder build itself. It reads the latest
+    release from yt-dlp's GitHub, downloads `yt-dlp_macos.zip` and
+    `SHA2-256SUMS`, checks the zip's SHA-256, which is the same check
+    `yt-dlp -U` makes, unpacks it with `ditto` into a new versioned folder,
+    runs `--version`, then switches to it. Checking the GPG signature on
+    `SHA2-256SUMS` as well would go beyond what yt-dlp's own updater does;
+    optional.
+  - **deno:** `deno upgrade` on its copy, then check that the result is still
+    validly signed by Deno's team (`2H4KBF436B`) before using it.
   - When: on launch at most once a day, and from an **Update** button in the
     Tools row.
   - Only between downloads, never during one: queue new downloads behind a
@@ -202,7 +229,8 @@ if one leaks.
 
 ## Spikes: verify before building
 
-Each is a short, throwaway experiment. Record the result here.
+Each is a short, throwaway experiment. Results for 1–3 are in "Spike
+results" below.
 
 1. **yt-dlp's standalone macOS build.**
    - Does `yt-dlp_macos` keep working after being re-signed with our identity
@@ -233,7 +261,53 @@ Each is a short, throwaway experiment. Record the result here.
    appcast.
 5. **Clean-Mac test.** A new macOS user account with no Homebrew on its PATH
    (or a VM), to run the notarized `.dmg` end to end. This is the real
-   acceptance test.
+   acceptance test. The user will create a "QA Tester" account, kept vanilla
+   for this kind of testing (2026-12-26). Include the first-launch Gatekeeper
+   dialog, which the spikes skipped, and a Vimeo download (see spike 1).
+
+## Spike results (2026-12-26)
+
+yt-dlp 2026.12.12 and deno 2.9.10 on macOS 26.7 (M3 Max). Downloads checked
+against each project's published SHA-256 sums; yt-dlp's sums file also passed
+its GPG signature check (yt-dlp's signing key). The test app,
+`local.vdl.spike`, was notarized with the `hapcutter` profile: Accepted, no
+issues, stapled; `spctl` says "Notarized Developer ID".
+
+1. **yt-dlp's standalone build.** It comes two ways, both ad-hoc signed,
+   universal, with **curl_cffi 0.17.0** and **yt_dlp_ejs 0.9.0** (YouTube's
+   challenge scripts) built in.
+   - `yt-dlp_macos`, a single file, unpacks itself on every run and takes
+     **8.5 s to start, every time**: macOS checks the freshly unpacked
+     libraries on each launch. It can update itself (`yt-dlp -U` worked).
+   - `yt-dlp_macos.zip`, a folder, starts in **0.2 s** after its first run.
+     It **can't update itself**: "Auto-update is not supported for unpackaged
+     executables".
+   - The folder build signs and notarizes with no entitlements, once
+     `Python.framework` is rebuilt with symlinks and the folder lives in
+     `Contents/Resources` (D1). Run from the app, it fetched YouTube details
+     with the bundled deno solving the challenges.
+   - Vimeo is untested with the bundled curl_cffi 0.17, while `install.sh`
+     pins `<0.16` for Homebrew and pip installs. Check Vimeo during spike 5.
+2. **deno.** It ships Developer ID signed by Deno (team `2H4KBF436B`) with the
+   hardened runtime and its own entitlements (`allow-jit`,
+   `allow-unsigned-executable-memory`, `disable-library-validation`, and
+   others). Left unsigned by us, it passes notarization inside our app and
+   runs. It's about 100 MB, and the test app was 79 MB zipped. Not
+   re-signing it means VDL never carries JIT entitlements.
+3. **Updated tools,** run by the notarized app:
+   - copies in Application Support run; the first run of a new copy takes
+     about 6 s while macOS checks it, then 0.2 s;
+   - an unmodified, ad-hoc signed folder build (standing in for an update the
+     app downloads) runs, and fetched YouTube details;
+   - `deno upgrade` works and its result stays signed by Deno; it ran and
+     solved YouTube's challenges;
+   - files written by yt-dlp's or deno's own updater carry no quarantine
+     flag, so Gatekeeper doesn't block them;
+   - yt-dlp's updater checks only the SHA-256 from `SHA2-256SUMS`
+     (`yt_dlp/update.py`), not the GPG signature.
+   - **Consequence:** the folder build means the app updates yt-dlp itself
+     (proposed change in D2). The single-file build would keep `yt-dlp -U`,
+     but every details lookup and every download would start 8.5 s later.
 
 ## Answered questions (2026-12-26)
 
