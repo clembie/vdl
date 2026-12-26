@@ -1,13 +1,18 @@
-.PHONY: install test test-sh test-swift lint try app
+.PHONY: install hooks test test-sh test-swift lint try app
 
 SHELL := /bin/bash
 SANDBOX := sandbox
 
-install:
+install: hooks
 	./install.sh
 
+# Use the repo's git hooks (.githooks/commit-msg strips AI attribution lines).
+# Per clone, so install and test both set it.
+hooks:
+	@git config core.hooksPath .githooks
+
 # Both suites. The Swift one includes parity tests that run bin/vdl too.
-test: test-sh test-swift
+test: hooks test-sh test-swift
 
 test-sh:
 	./tests/run.sh

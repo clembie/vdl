@@ -36,6 +36,9 @@ Claude.
   for one side.)
 - `make lint` — shellcheck (`uvx --from shellcheck-py shellcheck ...` if not installed).
 - `make install` — real install on this machine.
+- `make hooks` — points git at `.githooks/` (also run by `make install` and
+  `make test`). `commit-msg` strips `Co-Authored-By: Claude` and "Generated
+  with" lines. Don't add them in the first place.
 - `make try` — manual real-network run of `bin/vdl` on `sandbox/links.txt`
   (gitignored); output in `sandbox/downloads`, logs in `sandbox/logs`.
 
