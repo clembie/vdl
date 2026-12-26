@@ -33,9 +33,9 @@ Update this section whenever work moves.
   the folder build can't run `yt-dlp -U`, so the app downloads new versions
   and checks their SHA-256 itself (D2). deno keeps `deno upgrade`.
 - **Built 2026-12-26: D1–D3 and a signed, notarized build.**
-  - `scripts/build-ffmpeg.sh` (`63adccc`): ffmpeg 9.0.2, LGPL, dav1d, LAME,
+  - `scripts/build-ffmpeg.sh` (`491ccc9`): ffmpeg 9.0.2, LGPL, dav1d, LAME,
     HTTPS. Phase 2 of [`formats-subtitles-ffmpeg.md`](formats-subtitles-ffmpeg.md).
-  - `scripts/fetch-tools.sh` and `scripts/build-app.sh` (`c88d0a3`): VDL.app
+  - `scripts/fetch-tools.sh` and `scripts/build-app.sh` (`ac761dd`): VDL.app
     with yt-dlp 2026.12.12 (folder build, in `Contents/Resources`), deno 2.9.10
     (Deno's own signature) and ffmpeg/ffprobe (in `Contents/Helpers`), plus
     `Contents/Resources/Licenses` (Help › Licences).
@@ -95,9 +95,10 @@ Update this section whenever work moves.
   `build/keep/VDL 0.1.0 (30, Sparkle) - for testers.dmg`. It replaces build 27.
 - **Audit started (2026-12-26),** see the "Going public" checklist in
   `TODO.md`: Sparkle's licence added to the app; FFmpeg flags and git history
-  clean; README rewritten for outside readers. Two questions open for the
-  user: source offers for yt-dlp's GPL mutagen and MPL certifi, and the
-  Vimeo ID in the tests.
+  clean; README rewritten for outside readers. Decided with the user: the
+  source of yt-dlp's GPL mutagen and MPL certifi is attached to each release
+  like FFmpeg's; the Vimeo ID in the tests was rewritten out of the history
+  (every commit hash changed on 2026-12-26).
 - **Next:** the user hands build 30 to the testers; then D5 (the pre-release audit), then the repo goes
   public with D6 and D4 (turn on GitHub Pages; `publish-release.sh`).
 - **Already in place:**

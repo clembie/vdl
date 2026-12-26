@@ -20,11 +20,12 @@ Before the repo goes public (the pre-release audit, D5):
       each release with FFmpeg's and LAME's (decided 2026-12-26).
 - [x] FFmpeg's build flags match the claims: no GPL or nonfree parts
       (`ffmpeg -L` says LGPL; `-buildconf` has no `--enable-gpl`/`nonfree`).
-- [ ] Git history (`main`, the only ref on GitHub): no tokens, keys, cookies,
+- [x] Git history (`main`, the only ref on GitHub): no tokens, keys, cookies,
       passwords (only "secret"/"pw" in tests), home paths or sandbox files;
       the email is in commit headers only, as in HAP Cutter's public history.
-      Open: Vimeo ID 987654321 (from the original skill's example) is in the
-      tests and history; is it a real private link?
+      A Vimeo ID of unknown origin, from the original skill's example, was
+      replaced with the fake 987654321 throughout the history (2026-12-26,
+      force-pushed; commit hashes in plans/ and qa/ updated).
 - [x] README rewritten for outside readers: the app first (download, Getting
       started with logins), then the command-line tool. LICENSE (MIT),
       RELEASING.md and CHANGELOG.md checked.

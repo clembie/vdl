@@ -9,14 +9,14 @@ inside the app.
 
 Update this section whenever a phase moves.
 
-- **Committed:** CLI batch downloads (`377deba`), the Swift core with parity
-  tests (`ea34536`), the SwiftUI app with its saved queue (`443b8e3`), and
-  Phase 0's code (`5cab7e4`, 2026-12-25): video details on add, the `.srt`
+- **Committed:** CLI batch downloads (`15e3a8e`), the Swift core with parity
+  tests (`49d3c80`), the SwiftUI app with its saved queue (`17f8c32`), and
+  Phase 0's code (`5863f5b`, 2026-12-25): video details on add, the `.srt`
   option, the log bug fix (`--no-quiet`), a log file per download, and the
   clearer details line. `make test` passes (59 bash, 49 Swift tests).
 - **QA, 2026-12-25:** [`qa/details-and-srt.html`](../qa/details-and-srt.html)
   steps 1–7 done, all pass; step 8 (optional subtitle data) not done. Its one
-  bug, the near-empty log, is fixed in `5cab7e4`.
+  bug, the near-empty log, is fixed in `5863f5b`.
 - **Phase 0 is done (2026-12-26).** [`qa/log-and-details.html`](../qa/log-and-details.html)
   passed in full, including the optional `~/Library/Logs/VDL/` check. See
   "QA findings (2026-12-26)".
@@ -26,7 +26,7 @@ Update this section whenever a phase moves.
   which also tests that Sparkle updates arrive.
 - **Phase 2 built and QA passed (2026-12-26),**
   [`qa/app-bundle-and-updates.html`](../qa/app-bundle-and-updates.html):
-  `scripts/build-ffmpeg.sh` (`63adccc`) and ffmpeg in VDL.app (`c88d0a3`).
+  `scripts/build-ffmpeg.sh` (`491ccc9`) and ffmpeg in VDL.app (`ac761dd`).
   The Tools row shows "AV1: hardware" or "AV1: software (dav1d)". The parts
   about a custom ffmpeg without AV1 (switching conversions to VP9, disabling
   conversion on AV1-only rows) wait for Phase 3, since there are no
@@ -195,7 +195,7 @@ prompt, Vimeo password field, managing yt-dlp, signed .app) stay in `TODO.md`.
 4. Fix whatever QA turns up, then commit the details/.srt work, the log file
    and the details line.
 
-Steps 1–4 done 2026-12-25 (`5cab7e4`), QA passed 2026-12-26. As built:
+Steps 1–4 done 2026-12-25 (`5863f5b`), QA passed 2026-12-26. As built:
 
 - The log file starts with the yt-dlp command as a shell line (any
   `--video-password` value shown as `'<hidden>'`) and ends with "— saved …",
