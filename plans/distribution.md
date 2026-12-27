@@ -99,6 +99,11 @@ Update this section whenever work moves.
   source of yt-dlp's GPL mutagen and MPL certifi is attached to each release
   like FFmpeg's; the Vimeo ID in the tests was rewritten out of the history
   (every commit hash changed on 2026-12-26).
+- **0.1.1 released (2026-12-27), build 37:** the first release through
+  `publish-release.sh`, with the feed live. The user's 0.1.0 copy in
+  /Applications updated itself to it with **Check for Updates…**, so the
+  whole path works. Left in this plan: D6, the in-app first-run help (see
+  `TODO.md`), as a later update. Next: `plans/formats-subtitles-ffmpeg.md`.
 - **Repo public, Pages on (2026-12-26).** The audit passed (see `TODO.md`).
   The feed is live, empty until the first release. The first release is
   0.1.1 (Sparkle's licence, the source offers, the new README), so testers'
@@ -418,5 +423,6 @@ v1.
    testers get the build from step 4 first; spike 5 was a same-Apple-ID
    account, see "Where things stand".)
 6. D5 (including the pre-release audit), then make the repo public, then D6
-   and D4: first release, with auto-update live.
+   and D4: first release, with auto-update live. (D5 and D4 done 2026-12-27;
+   D6 left.)
 7. Back to subtitle languages and conversion, shipped as updates.

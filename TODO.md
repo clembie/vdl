@@ -8,8 +8,8 @@ checklists are in `qa/`.
 
 ## Going public (plans/distribution.md, D5, D6, D4)
 
-Testers have build 30 (2026-12-26). It updates itself once the feed exists,
-and the feed needs a public repo.
+Done 2026-12-27: the repo is public and 0.1.1 is out through the feed; a
+0.1.0 copy (build 30) updated itself to it.
 
 Before the repo goes public (the pre-release audit, D5):
 - [x] Every bundled binary's licence and notice is in the app, with source
@@ -39,9 +39,11 @@ Then:
       keychain access; Safari needs Full Disk Access (explain, with a button to
       the settings pane). The README's "Getting started" covers both
       (2026-12-26); Safari's Full Disk Access is untested.
-- [ ] First release with `publish-release.sh` (D4): 0.1.1 (testers have
-      0.1.0, build 30), so their copies get it as their first Sparkle update.
-      The in-app first-run help above can follow in a later update.
+- [x] First release with `publish-release.sh` (D4): 0.1.1, build 37
+      (2026-12-27). A 0.1.0 copy updated itself to it through **Check for
+      Updates…**. `main` had lost its upstream in the history rewrite, so the
+      script's `git push` failed; fixed. The in-app first-run help above can
+      follow in a later update.
 
 The skill split its work between the script and Claude: `vdl` downloads, and
 SKILL.md told Claude to check size first, verify the file with ffprobe, and
@@ -93,6 +95,12 @@ warn about AV1. As a standalone tool, those steps need to move into the script.
       short pause before the first download, a "review before downloading"
       setting, or letting a finished or failed row change options and
       download again.
+- [ ] A "Clear All" button. "Clear Finished" removes only done rows; failed,
+      cancelled and waiting rows stay, with no way to clear them except one
+      at a time (user, 2026-12-27). Add Clear All next to it (and in the
+      menu, beside Clear Finished in `VDLApp.swift`), cancelling anything
+      running; ask first if something is running or waiting.
+      `DownloadQueue.clearFinished()` is the model to follow, with a test.
 - [ ] Vimeo passwords in the app: no field yet, so -w has no equivalent. Ask
       inline when a link needs one, and pass it to yt-dlp in a private config
       file, not argv.
