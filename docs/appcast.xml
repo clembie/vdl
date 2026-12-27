@@ -3,5 +3,24 @@
   <channel>
     <title>VDL</title>
     <link>https://github.com/clembie/vdl</link>
+    <item>
+      <title>Version 0.1.1</title>
+      <pubDate>Sun, 27 Dec 2026 06:05:21 +0000</pubDate>
+      <sparkle:version>37</sparkle:version>
+      <sparkle:shortVersionString>0.1.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/clembie/vdl/releases/tag/v0.1.1</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[
+<p>First public release.</p>
+<ul>
+<li>Paste links (or drop a links file) to download video, audio or transcripts from YouTube, Vimeo and most other video sites, one at a time, with the queue kept between launches.</li>
+<li>yt-dlp, deno and ffmpeg are built in, so nothing else needs installing. VDL keeps yt-dlp and deno up to date itself (Tools row: <b>Update automatically</b>, <b>Check Now</b>).</li>
+<li>VDL updates itself: <b>VDL → Check for Updates…</b>, and a background check after asking once. If you have 0.1.0 from testing, this is the first update it installs itself.</li>
+<li>Since 0.1.0: Help → Licences includes Sparkle's licence, and each release carries the source of the copyleft code in VDL's ffmpeg and yt-dlp.</li>
+<li>Signed and notarized by Apple. Apple Silicon, macOS 14 or later.</li>
+</ul>
+      ]]></description>
+      <enclosure url="https://github.com/clembie/vdl/releases/download/v0.1.1/VDL-0.1.1.zip" sparkle:edSignature="Qp1udx/B6clN/nvfN/g6uGvc0Fka3NjxKsHZIgISXBdWbmdEJj7ty3Gj9uZbsDUFps7ans1ak6ny9XritaJqDw==" length="106543548" type="application/octet-stream"/>
+    </item>
   </channel>
 </rss>
